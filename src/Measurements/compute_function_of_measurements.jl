@@ -201,7 +201,6 @@ function _read_measurement_bins(
     else
         # read in correlation measurement
         @assert haskey(measurement, :type)
-        @assert haskey(measurement, :id_pair)
         binned_measurement = _read_correlation_bins(h5, measurement)
     end
 
