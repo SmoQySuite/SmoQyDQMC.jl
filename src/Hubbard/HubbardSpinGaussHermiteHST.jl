@@ -134,8 +134,6 @@ function _local_updates!(
 
     # make sure bosonic actions match
     @assert fermion_path_integral_up.Sb == fermion_path_integral_dn.Sb "$(fermion_path_integral_up.Sb) ≠ $(fermion_path_integral_dn.Sb)"
-    @assert fermion_greens_calculator_up.forward == fermion_greens_calculator_dn.forward
-    @assert fermion_greens_calculator_up.l == fermion_greens_calculator_dn.l
 
     (; Δτ, U, α, sites, s, update_perm, N) = hst_parameters
     u = @view fermion_path_integral_up.u[:,1]

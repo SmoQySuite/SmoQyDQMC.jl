@@ -61,7 +61,7 @@ function initialize!(
     hst_parameters::AbstractHST{T}
 ) where {H<:Number, T<:Number}
 
-    @assert !((H<:Real) &&  (T<:Complex)) "Green's function matrices are real while HubbardSpinHirschHST is complex."
+    @assert !((H<:Real) &&  (T<:Complex)) "Green's function matrices are real while Hubbard-Stratonovich transformation is complex."
     @assert fermion_path_integral_up.Sb == fermion_path_integral_dn.Sb "$(fermion_path_integral_up.Sb) ≠ $(fermion_path_integral_dn.Sb)"
     _initialize!(fermion_path_integral_up, fermion_path_integral_dn, hst_parameters)
 
@@ -73,6 +73,8 @@ function initialize!(
     fermion_path_integral_dn::FermionPathIntegral{H},
     hst_parameters::Tuple
 ) where {H<:Number}
+
+    @assert fermion_path_integral_up.Sb == fermion_path_integral_dn.Sb "$(fermion_path_integral_up.Sb) ≠ $(fermion_path_integral_dn.Sb)"
 
     for hst_params in hst_parameters
 
@@ -90,7 +92,7 @@ function initialize!(
     hst_parameters::AbstractSymHST{T}
 ) where {H<:Number, T<:Number}
 
-    @assert !((H<:Real) &&  (T<:Complex)) "Green's function matrices are real while HubbardSpinHirschHST is complex."
+    @assert !((H<:Real) &&  (T<:Complex)) "Green's function matrices are real while Hubbard-Stratonovich transformation is complex."
     _initialize!(fermion_path_integral, hst_parameters)
 
     return nothing
@@ -468,7 +470,11 @@ function local_updates!(
         partially_wrap_greens_forward!(G, B_l, G′)
 
         # Periodically re-calculate the Green's function matrix for numerical stability.
-        logdetG, sgndetG, δG, δθ = stabilize_equaltime_greens!(G, logdetG, sgndetG, fermion_greens_calculator, B, update_B̄=true)
+        logdetG, sgndetG, δG′, δθ′ = stabilize_equaltime_greens!(G, logdetG, sgndetG, fermion_greens_calculator, B, update_B̄=true)
+
+        # record the max errors
+        δG = max(δG, δG′)
+        δθ = maximum(abs, (δθ, δθ′))
     end
 
     # update stabilization frequency if required
@@ -501,7 +507,8 @@ end
     ) where {H<:Number, R<:Real, P<:AbstractPropagator}
 
 Perform local updates to multiple types Hubbard-Stratonovich fields for a spin-symmetric (density channel) Hubbard-Stratonovich transformation.
-This method returns a tuple containing `(acceptance_rate, logdetG, sgndetG, δG, δθ)`.
+This method returns a tuple containing `(acceptance_rates, logdetG, sgndetG, δG, δθ)`.
+Note that `acceptance_rates` is a tuple returning the acceptance rate for local updates of each type of Hubbard-Stratonovich field that was sampled.
 
 # Arguments
 
@@ -534,7 +541,7 @@ function local_updates!(
     update_stabilization_frequency::Bool = true
 ) where {H<:Number, R<:Real, P<:AbstractPropagator}
 
-    @assert all(hst -> isa(hst, AbstractHST), hst_parameters)
+    @assert all(hst -> isa(hst, AbstractSymHST), hst_parameters) "All Hubbard-Stratonovich transformations must be spin-symmetric (AbstractSymHST) when a single spin species is simulated."
     @assert all(hst -> !((H<:Real) && (_hst_field_type(hst)<:Complex)), hst_parameters) "Green's function matrices are real while Hubbard-Stratonovich transformation is complex."
 
     # get temporary storage matrix
@@ -581,7 +588,11 @@ function local_updates!(
         partially_wrap_greens_forward!(G, B_l, G′)
 
         # Periodically re-calculate the Green's function matrix for numerical stability.
-        logdetG, sgndetG, δG, δθ = stabilize_equaltime_greens!(G, logdetG, sgndetG, fermion_greens_calculator, B, update_B̄=true)
+        logdetG, sgndetG, δG′, δθ′ = stabilize_equaltime_greens!(G, logdetG, sgndetG, fermion_greens_calculator, B, update_B̄=true)
+
+        # record the max errors
+        δG = max(δG, δG′)
+        δθ = maximum(abs, (δθ, δθ′))
     end
 
     # update stabilization frequency if required
@@ -593,8 +604,9 @@ function local_updates!(
         info = "local updates"
     )
 
-    # normalize acceptance rate
+    # normalize the acceptance rates and convert to tuple
     @. acceptance_rates /= fermion_path_integral.Lτ
+    acceptance_rates = tuple(acceptance_rates...)
 
     return (acceptance_rates, logdetG, sgndetG, δG, δθ)
 end
@@ -693,9 +705,9 @@ This function returns `(accepted, logdetG, sgndetG)`.
 
 # Arguments
 
-- `G::Matrix{H}`: The current Hubbard-Stratonovich field matrix.
-- `logdetG::R`: Log of the determinant of the Hubbard-Stratonovich field matrix.
-- `sgndetG::H`: Sign/phase of the determinant of the Hubbard-Stratonovich field matrix.
+- `G::Matrix{H}`: Equal-time Greens function matrix.
+- `logdetG::R`: Log of the determinant of the equal-time Greens function matrix.
+- `sgndetG::H`: Sign/phase of the determinant of the equal-time Greens function matrix.
 - `hst_parameters::AbstractSymHST{T,R}`: Hubbard-Stratonovich fields and associated parameters to update.
 
 # Keyword Arguments
@@ -704,7 +716,7 @@ This function returns `(accepted, logdetG, sgndetG)`.
 - `fermion_greens_calculator::FermionGreensCalculator{H,R}`: Contains matrix factorization information for current state.
 - `fermion_greens_calculator_alt::FermionGreensCalculator{H,R}`: Used to calculate matrix factorizations for proposed state.
 - `B::Vector{P}`: Propagators for each imaginary time slice.
-- `rng::AbstractRNG`: Random number generator used in method instead of global random number
+- `rng::AbstractRNG`: Random number generator used in method instead of global random number generator, important for reproducibility.
 """
 function reflection_update!(
     # ARGUMENTS
@@ -747,7 +759,7 @@ function _reflection_update!(
     rng::AbstractRNG
 ) where {H<:Number, T<:Number, R<:Real, P<:AbstractPropagator}
 
-    return 0.0
+    throw(ArgumentError("`reflection_update!` is not implemented for $(typeof(hst_parameters))."))
 end
 
 # default reflection update method
@@ -763,7 +775,7 @@ function _reflection_update!(
     rng::AbstractRNG
 ) where {H<:Number, T<:Number, R<:Real, P<:AbstractPropagator}
 
-    return 0.0
+    throw(ArgumentError("`reflection_update!` is not implemented for $(typeof(hst_parameters))."))
 end
 
 
@@ -866,9 +878,9 @@ This function returns `(accepted, logdetG, sgndetG)`.
 
 # Arguments
 
-- `G::Matrix{H}`: The current Hubbard-Stratonovich field matrix.
-- `logdetG::R`: Log of the determinant of the Hubbard-Stratonovich field
-- `sgndetG::H`: Sign of the determinant of the Hubbard-Stratonovich field matrix.
+- `G::Matrix{H}`: Equal-time Greens function matrix.
+- `logdetG::R`: Log of the determinant of the equal-time Greens function matrix.
+- `sgndetG::H`: Sign/phase of the determinant of the equal-time Greens function matrix.
 - `hst_parameters::AbstractSymHST{T,R}`: Hubbard-Stratonovich fields and associated parameters to update.
 
 # Keyword Arguments
@@ -926,7 +938,7 @@ function _swap_update!(
     rng::AbstractRNG
 ) where {H<:Number, T<:Number, R<:Real, P<:AbstractPropagator}
 
-    return 0.0
+    throw(ArgumentError("`swap_update!` is not implemented for $(typeof(hst_parameters))."))
 end
 
 # default swap update method
@@ -942,5 +954,5 @@ function _swap_update!(
     rng::AbstractRNG
 ) where {H<:Number, T<:Number, R<:Real, P<:AbstractPropagator}
 
-    return 0.0
+    throw(ArgumentError("`swap_update!` is not implemented for $(typeof(hst_parameters))."))
 end
