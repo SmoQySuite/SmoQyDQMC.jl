@@ -16,7 +16,7 @@
     ) where {H<:Number, R<:AbstractFloat, P<:AbstractPropagator}
 
 Update the chemical potential ``\mu`` in the simulation to approach the target density/filling.
-This method returns the new values for `(logdetGup, sgndetGup, logdetGup, sgndetGup)`.
+This method returns the new values for `(logdetGup, sgndetGup, logdetGdn, sgndetGdn)`.
 Note that either the keyword `tight_binding_parameters` needs to be specified, or
 `tight_binding_parameters_up` and `tight_binding_parameters_dn` both need to be specified.
 """

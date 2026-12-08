@@ -17,14 +17,15 @@
 If the corrected error in the Green's function matrix is too large, `δG > δG_max`, then increase the frequency of
 numerical stabilization by decrementing `n_stab` such that it is updated to `n_stab = max(n_stab - 1, 1)`,
 and update the equal-time Green's function matrices and all related variables and types.
-If `δG < δG_min`, then instead `n_stab` is increased by one instead, `n_stab = n_stab + 1`.
+If `δG < δG_min`, then instead `n_stab` is increased by one, `n_stab = min(n_stab + 1, Lτ)`,
+where `Lτ` is the number of imaginary-time slices.
 If the frequency of stabilization is updated, then `δG` and `δθ` are reset to zero.
 This function also throws a `@warn` if a numerical instability is encountered.
 This method returns a tuple of the following variables:
 ```julia
-(logdetGup, sgndetGdn, logdetGup, sgndetGdn, δG, δθ),
+(updated, logdetGup, sgndetGup, logdetGdn, sgndetGdn, δG, δθ),
 ```
-where `updated = true` if `n_stab` was decremented.
+where `updated = true` if `n_stab` was changed (either decremented or incremented).
 If `active = false`, then this function simply warns when a numerical instability is encountered,
 and does not actual update/decrement `n_stab`.
 """
@@ -59,7 +60,7 @@ function update_stabilization_frequency!(
         if active && (fermion_greens_calculator_up.n_stab > 1)
 
             # warn of numerical instability
-            @warn "Numerical instability encountered and stabilization frequency will be decremented." δG_max δG logdetGup logdetGdn n_stab n_stab-1 info
+            @warn "Numerical instability encountered and stabilization period n_stab will be decremented." δG_max δG logdetGup logdetGdn n_stab n_stab-1 info
 
             # set updated to true
             updated = true
@@ -91,10 +92,13 @@ function update_stabilization_frequency!(
         end
 
     # if very numerically stable
-    elseif active && (δG < δG_min)
+    elseif active && (δG < δG_min) && (n_stab < fermion_greens_calculator_up.Lτ)
 
         # notify that stabilization period being increased
-        @info "Stabilization frequency is being increased by one." δG_max δG logdetGup logdetGdn n_stab n_stab+1 info
+        @info "Numerically stable, so stabilization period n_stab is being incremented." δG_min δG logdetGup logdetGdn n_stab n_stab+1 info
+
+        # set updated to true
+        updated = true
 
         # increase the stabilization period by one
         n_stab = n_stab + 1
@@ -137,14 +141,15 @@ end
 If the corrected error in the Green's function matrix is too large, `δG > δG_max`, then increase the frequency of
 numerical stabilization by decrementing `n_stab` such that it is updated to `n_stab = max(n_stab - 1, 1)`,
 and update the equal-time Green's function matrices and all related variables and types.
-If `δG < δG_min`, then instead `n_stab` is increased by one instead, `n_stab = n_stab + 1`.
+If `δG < δG_min`, then instead `n_stab` is increased by one, `n_stab = min(n_stab + 1, Lτ)`,
+where `Lτ` is the number of imaginary-time slices.
 If the frequency of stabilization is updated, then `δG` and `δθ` are reset to zero.
 This function also throws a `@warn` if a numerical instability is encountered.
 This method returns a tuple of the following variables:
 ```julia
 (updated, logdetG, sgndetG, δG, δθ),
 ```
-where `updated = true` if `n_stab` was decremented.
+where `updated = true` if `n_stab` was changed (either decremented or incremented).
 If `active = false`, then this function simply warns when a numerical instability is encountered,
 and does not actual update/decrement `n_stab`.
 """
@@ -174,7 +179,7 @@ function update_stabilization_frequency!(
         if active && (fermion_greens_calculator.n_stab > 1)
 
             # warn of numerical instability
-            @warn "Numerical instability encountered and stabilization period will be decremented." δG_max δG logdetG n_stab n_stab - 1 info
+            @warn "Numerical instability encountered and stabilization period n_stab will be decremented." δG_max δG logdetG n_stab n_stab - 1 info
 
             # set updated to true
             updated = true
@@ -203,10 +208,13 @@ function update_stabilization_frequency!(
         end
 
     # if very numerically stable
-    elseif active && (δG < δG_min)
+    elseif active && (δG < δG_min) && (n_stab < fermion_greens_calculator.Lτ)
 
         # notify that stabilization period being increased
-        @info "Stabilization frequency is being increased by one." δG_min δG logdetG n_stab n_stab+1
+        @info "Numerically stable, so stabilization period n_stab is being incremented." δG_min δG logdetG n_stab n_stab+1 info
+
+        # set updated to true
+        updated = true
 
         # increase the stabilization period by one
         n_stab = n_stab + 1

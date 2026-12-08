@@ -164,12 +164,17 @@ end
     initialize_datafolder(sim_info::SimulationInfo)
 
 Initialize `sim_info.datafolder` directory if it does not already exist.
-If `comm::MPI.Comm` is passed as the first argument, this this function will synchronize
-all the MPI processes, ensuring that none proceed beyond this function call until
-the data folder that results will be written to is successfully initialized.
+If `comm::MPI.Comm` is passed as the first argument, then all MPI processes are first synchronized,
+ensuring that every process has finished constructing its [`SimulationInfo`](@ref) instance,
+and therefore determined whether it is resuming a previous simulation, before any process creates the data folder.
 """
 function initialize_datafolder(comm::MPI.Comm, sim_info::SimulationInfo)
 
+    # NOTE: The barrier must come BEFORE the data folder is created. Each process sets
+    # `sim_info.resuming = isdir(datafolder)` when its `SimulationInfo` is constructed,
+    # so this barrier ensures no process creates the folder before every process has
+    # determined whether it is resuming a previous simulation. Each process then calls
+    # `mkpath` itself (which is safe to call concurrently), so no barrier is needed afterwards.
     MPI.Barrier(comm)
     initialize_datafolder(sim_info)
 

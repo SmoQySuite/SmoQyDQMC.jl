@@ -89,6 +89,19 @@ function TightBindingModel(;
     @assert length(ϵ_mean) == n
     @assert length(ϵ_std) == n
 
+    # check that hopping definitions are consistent
+    length(t_mean) == length(t_bonds) || throw(ArgumentError(
+        "length(t_mean) = $(length(t_mean)) must equal length(t_bonds) = $(length(t_bonds))."
+    ))
+    length(t_std) == length(t_bonds) || throw(ArgumentError(
+        "length(t_std) = $(length(t_std)) must equal length(t_bonds) = $(length(t_bonds))."
+    ))
+    if !isnothing(η)
+        length(η) == D || throw(ArgumentError(
+            "length(η) = $(length(η)) must equal the number of spatial dimensions D = $D."
+        ))
+    end
+
     # record bonds associated with hoppings
     t_bond_ids = zeros(Int, length(t_bonds))
     for i in eachindex(t_bonds)
@@ -175,6 +188,7 @@ function Base.show(io::IO, ::MIME"text/plain", tbm::TightBindingModel{T,E,D}; sp
     else
         @printf io "[TightBindingModelDown]\n\n"
     end
+    @printf io "relative_twist_angle = %s\n"  string(round.(tbm.η, digits=6))
     @printf io "chemical_potential = %.8f\n\n" tbm.μ
     if iszero(spin)
         @printf io "[TightBindingModel.onsite_energy]\n\n"
@@ -184,7 +198,7 @@ function Base.show(io::IO, ::MIME"text/plain", tbm::TightBindingModel{T,E,D}; sp
         @printf io "[TightBindingModelDown.onsite_energy]\n\n"
     end
     @printf io "e_mean = %s\n" string(tbm.ϵ_mean)
-    @printf io "e_std  = %s\n\n" string(tbm.ϵ_mean)
+    @printf io "e_std  = %s\n\n" string(tbm.ϵ_std)
     for i in eachindex(tbm.t_bonds)
         if iszero(spin)
             @printf io "[[TightBindingModel.hopping]]\n\n"

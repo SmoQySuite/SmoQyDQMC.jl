@@ -1,7 +1,11 @@
 # Swap the contents of the two arrays `a` and `b`.
 function swap!(a::AbstractArray{T}, b::AbstractArray{T}) where {T}
 
-    @fastmath @inbounds for i in eachindex(a)
+    axes(a) == axes(b) || throw(DimensionMismatch(
+        "swap! requires arrays with matching axes, got $(axes(a)) and $(axes(b))."
+    ))
+
+    @inbounds for i in eachindex(a, b)
         tmp = a[i]
         a[i] = b[i]
         b[i] = tmp
