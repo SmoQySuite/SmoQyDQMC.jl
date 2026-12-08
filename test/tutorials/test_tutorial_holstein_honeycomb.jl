@@ -1,10 +1,8 @@
-@testitem "Honeycomb Holstein with Checkpoints Tutorial" begin
+@testitem "Honeycomb Holstein Tutorial" begin
 
-    include("../tutorials/holstein_honeycomb_checkpoint.jl")
-    MPI.Init()
+    include("../../tutorials/holstein_honeycomb.jl")
     @test isnothing(
         run_simulation(
-            MPI.COMM_WORLD,
             sID = abs(rand(Int)),
             Ω = 1.0,
             α = 1.0,
@@ -14,7 +12,6 @@
             N_therm = 1,
             N_measurements = 2,
             N_bins = 2,
-            checkpoint_freq = 1.0,
             filepath = tempdir()
         )
     )

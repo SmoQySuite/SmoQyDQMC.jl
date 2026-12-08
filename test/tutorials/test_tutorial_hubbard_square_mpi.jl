@@ -1,20 +1,21 @@
-@testitem "Bond SSH Square Example" begin
+@testitem "Square Hubbard with MPI Tutorial" begin
 
-    include("../examples/bssh_square.jl")
+    include("../../tutorials/hubbard_square_mpi.jl")
+
     MPI.Init()
     @test isnothing(
         run_simulation(
-            MPI.COMM_WORLD,
+            MPI.COMM_WORLD;
             sID = abs(rand(Int)),
-            Ω = 1.0,
-            α = 1.0,
+            U = 4.0,
+            t′ = 0.0,
             μ = 0.0,
             L = 4,
             β = 1.0,
             N_therm = 1,
             N_measurements = 2,
+            N_updates = 1,
             N_bins = 2,
-            checkpoint_freq = 1.0,
             filepath = tempdir()
         )
     )

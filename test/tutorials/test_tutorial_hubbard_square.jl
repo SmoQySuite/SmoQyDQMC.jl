@@ -1,11 +1,8 @@
-@testitem "Square Hubbard with MPI Tutorial" begin
+@testitem "Square Hubbard Tutorial" begin
 
-    include("../tutorials/hubbard_square_mpi.jl")
-
-    MPI.Init()
+    include("../../tutorials/hubbard_square.jl")
     @test isnothing(
-        run_simulation(
-            MPI.COMM_WORLD;
+        run_simulation(;
             sID = abs(rand(Int)),
             U = 4.0,
             t′ = 0.0,

@@ -1,21 +1,19 @@
-@testitem "Optical SSH-Hubbard Square Example" begin
+@testitem "Honeycomb Holstein with Checkpoints Tutorial" begin
 
-    include("../examples/hubbard_ossh_square.jl")
+    include("../../tutorials/holstein_honeycomb_checkpoint.jl")
     MPI.Init()
     @test isnothing(
         run_simulation(
             MPI.COMM_WORLD,
             sID = abs(rand(Int)),
-            U = 1.0,
             Ω = 1.0,
             α = 1.0,
             μ = 0.0,
-            L = 4,
+            L = 3,
             β = 1.0,
             N_therm = 1,
             N_measurements = 2,
             N_bins = 2,
-            N_local_updates = 1,
             checkpoint_freq = 1.0,
             filepath = tempdir()
         )

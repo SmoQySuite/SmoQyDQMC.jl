@@ -1,6 +1,6 @@
-@testitem "Bond SSH Chain Example" begin
+@testitem "Optical SSH Square Example" begin
 
-    include("../examples/bssh_chain.jl")
+    include("../../examples/ossh_square.jl")
     MPI.Init()
     @test isnothing(
         run_simulation(

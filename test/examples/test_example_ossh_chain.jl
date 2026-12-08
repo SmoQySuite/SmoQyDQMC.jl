@@ -1,6 +1,6 @@
-@testitem "Honeycomb Holstein with Density Tuning" begin
+@testitem "Optical SSH Chain Example" begin
 
-    include("../tutorials/holstein_honeycomb_density_tuning.jl")
+    include("../../examples/ossh_chain.jl")
     MPI.Init()
     @test isnothing(
         run_simulation(
@@ -8,9 +8,8 @@
             sID = abs(rand(Int)),
             Ω = 1.0,
             α = 1.0,
-            n = 1.0,
             μ = 0.0,
-            L = 3,
+            L = 4,
             β = 1.0,
             N_therm = 1,
             N_measurements = 2,
