@@ -128,7 +128,7 @@ function measure_phonon_potential_energy(
         @fastmath @inbounds for l in axes(x′,3)
             # iterate over unit cells
             for u in axes(x′,1)
-                # calcualte phonon potential energy
+                # calculate phonon potential energy
                 U += M′[u,n]*Ω′[u,n]^2*x′[u,n,l]^2/2 + M′[u,n]*Ω4′[u,n]^2*x′[u,n,l]^4/24
             end
         end

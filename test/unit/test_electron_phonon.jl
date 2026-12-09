@@ -757,3 +757,179 @@ end
     # the recorded bosonic action is consistent with the phonon fields
     @test fpi.Sb ≈ SmoQyDQMC.bosonic_action(epp)
 end
+
+@testsnippet ElectronPhononMeasurementChain begin
+
+    import SmoQyDQMC.LatticeUtilities as lu
+    using LinearAlgebra
+    using Random
+
+    # A periodic chain with one orbital and three phonon modes per unit cell:
+    #   - mode 1 has an anharmonic potential and a particle-hole symmetric Holstein coupling (holstein_id = 1)
+    #   - mode 2 has a Holstein coupling that is not particle-hole symmetric (holstein_id = 2)
+    #   - mode 3 has an SSH coupling along the nearest-neighbor bond
+    # Modes 1 and 2 in neighboring unit cells are coupled by a dispersion with an anharmonic term.
+    # All couplings include higher order terms in the phonon displacements.
+    # The phonon fields are set to random values.
+    function electron_phonon_measurement_chain(; L = 4, β = 1.0, Δτ = 0.1)
+        unit_cell = lu.UnitCell(lattice_vecs = [[1.0]], basis_vecs = [[0.0]])
+        lattice = lu.Lattice(L = [L], periodic = [true])
+        model_geometry = ModelGeometry(unit_cell, lattice)
+        bond = lu.Bond(orbitals = (1,1), displacement = [1])
+        tbm = TightBindingModel(model_geometry = model_geometry, μ = 0.2, ϵ_mean = [0.1], t_bonds = [bond], t_mean = [1.0])
+        tbp = TightBindingParameters(tight_binding_model = tbm, model_geometry = model_geometry, rng = Xoshiro(1))
+        epm = ElectronPhononModel(model_geometry = model_geometry, tight_binding_model = tbm)
+        add_phonon_mode!(electron_phonon_model = epm, phonon_mode = PhononMode(basis_vec = [0.0], Ω_mean = 1.0, M = 1.5, Ω4_mean = 0.5))
+        add_phonon_mode!(electron_phonon_model = epm, phonon_mode = PhononMode(basis_vec = [0.0], Ω_mean = 0.8, M = 2.0))
+        add_phonon_mode!(electron_phonon_model = epm, phonon_mode = PhononMode(basis_vec = [0.0], Ω_mean = 1.2))
+        add_holstein_coupling!(
+            model_geometry = model_geometry, electron_phonon_model = epm,
+            holstein_coupling = HolsteinCoupling(
+                model_geometry = model_geometry, phonon_id = 1, orbital_id = 1, displacement = [0],
+                α_mean = 0.6, α2_mean = 0.1, α3_mean = 0.05, α4_mean = 0.02, ph_sym_form = true
+            )
+        )
+        add_holstein_coupling!(
+            model_geometry = model_geometry, electron_phonon_model = epm,
+            holstein_coupling = HolsteinCoupling(
+                model_geometry = model_geometry, phonon_id = 2, orbital_id = 1, displacement = [0],
+                α_mean = 0.4, α2_mean = 0.08, α3_mean = 0.03, α4_mean = 0.01, ph_sym_form = false
+            )
+        )
+        add_ssh_coupling!(
+            electron_phonon_model = epm, tight_binding_model = tbm,
+            ssh_coupling = SSHCoupling(
+                model_geometry = model_geometry, tight_binding_model = tbm, phonon_ids = (3,3), bond = bond,
+                α_mean = 0.3, α2_mean = 0.05, α3_mean = 0.02, α4_mean = 0.01
+            )
+        )
+        add_phonon_dispersion!(
+            electron_phonon_model = epm, model_geometry = model_geometry,
+            phonon_dispersion = PhononDispersion(
+                model_geometry = model_geometry, phonon_ids = (1,2), displacement = [1],
+                Ω_mean = 0.5, Ω4_mean = 0.3, ζ = -1
+            )
+        )
+        epp = ElectronPhononParameters(
+            β = β, Δτ = Δτ, model_geometry = model_geometry, tight_binding_parameters = tbp,
+            electron_phonon_model = epm, rng = Xoshiro(2)
+        )
+        epp.x .= randn(Xoshiro(3), size(epp.x))
+        return tbp, epp
+    end
+end
+
+@testitem "Phonon energy measurements are consistent with the bosonic action" setup=[ElectronPhononMeasurementChain] begin
+
+    tbp, epp = electron_phonon_measurement_chain()
+    (; x, Δτ) = epp
+    Ncells = 4
+    Lτ = size(x, 2)
+
+    # The bosonic action, excluding the Holstein correction, is
+    # Sb = Δτ⋅∑ₗ [∑ₚ ((M/2)⋅(xₚ[l+1]-xₚ[l])²/Δτ² + Uₚ[l]) + ∑_dispersions U_disp[l]],
+    # where the kinetic energy measurement estimates 1/(2Δτ) - (M/2)⋅⟨(x[l+1]-x[l])²/Δτ²⟩.
+    function action_from_measurements(epp, Ncells, Lτ)
+        Sb = 0.0
+        for mode in 1:3
+            K = measure_phonon_kinetic_energy(epp, mode)
+            U = measure_phonon_potential_energy(epp, mode)
+            Sb += Ncells * Lτ * epp.Δτ * (1/(2*epp.Δτ) - K + U)
+        end
+        Sb += Ncells * Lτ * epp.Δτ * measure_dispersion_energy(epp, 1)
+        return Sb
+    end
+    @test action_from_measurements(epp, Ncells, Lτ) ≈ SmoQyDQMC.bosonic_action(epp, holstein_correction = false)
+
+    # moments of the phonon position, averaged over unit cells and imaginary time slices
+    function position_moment(x, mode, m, Ncells)
+        xm = 0.0
+        for l in axes(x, 2)
+            for cell in 1:Ncells
+                xm += x[Ncells*(mode-1) + cell, l]^m
+            end
+        end
+        return xm / (Ncells * size(x, 2))
+    end
+    for mode in 1:3
+        for m in 1:4
+            @test measure_phonon_position_moment(epp, mode, m) ≈ position_moment(x, mode, m, Ncells)
+        end
+    end
+end
+
+@testitem "Holstein energy measurement" setup=[ElectronPhononMeasurementChain] begin
+
+    tbp, epp = electron_phonon_measurement_chain()
+    (; x, Δτ) = epp
+    holstein_parameters = epp.holstein_parameters_up
+    Ncells = 4
+    Lτ = size(x, 2)
+
+    # The Holstein energy summed over couplings equals the phonon contribution to the
+    # on-site energy, ∑ᵢ ΔVᵢ⋅nᵢ, plus the Holstein correction to the bosonic action divided by Δτ,
+    # both on the last imaginary time slice, where the Green's function is measured.
+    function holstein_energy_from_action(tbp, epp, G, Ncells)
+        fpi = FermionPathIntegral(tight_binding_parameters = tbp, β = epp.β, Δτ = epp.Δτ)
+        initialize!(fpi, epp)
+        Lτ = size(epp.x, 2)
+        e = zero(eltype(G))
+        for i in 1:Ncells
+            ΔV = fpi.V[i, Lτ] - (tbp.ϵ[i] - tbp.μ)
+            e += ΔV * (1 - G[i,i])
+        end
+        x_last = epp.x[:, Lτ:Lτ]
+        e += SmoQyDQMC.eval_holstein_action(x_last, epp.Δτ, epp.holstein_parameters_up, epp.phonon_parameters) / epp.Δτ
+        return e
+    end
+    G = rand(Xoshiro(4), Ncells, Ncells)
+    total = Ncells * (measure_holstein_energy(holstein_parameters, G, x, 1) + measure_holstein_energy(holstein_parameters, G, x, 2))
+    @test total ≈ holstein_energy_from_action(tbp, epp, G, Ncells)
+
+    # with a complex Green's function, the full complex density must be used,
+    # including its imaginary part
+    function holstein_energy(x, G, Ncells, mode, α, α2, α3, α4, ph_sym)
+        e = zero(eltype(G))
+        for cell in 1:Ncells
+            X = x[Ncells*(mode-1) + cell, end]
+            n = 1 - G[cell, cell]
+            if ph_sym
+                e += (α*X + α3*X^3) * (n - 0.5) + (α2*X^2 + α4*X^4) * n
+            else
+                e += (α*X + α2*X^2 + α3*X^3 + α4*X^4) * n
+            end
+        end
+        return e / Ncells
+    end
+    Gc = rand(Xoshiro(5), ComplexF64, Ncells, Ncells)
+    expected_1 = holstein_energy(x, Gc, Ncells, 1, 0.6, 0.1, 0.05, 0.02, true)
+    expected_2 = holstein_energy(x, Gc, Ncells, 2, 0.4, 0.08, 0.03, 0.01, false)
+    @test measure_holstein_energy(holstein_parameters, Gc, x, 1) ≈ expected_1
+    @test measure_holstein_energy(holstein_parameters, Gc, x, 2) ≈ expected_2
+    @test !iszero(imag(expected_1))
+end
+
+@testitem "SSH energy measurement" setup=[ElectronPhononMeasurementChain] begin
+
+    tbp, epp = electron_phonon_measurement_chain()
+    (; x) = epp
+    ssh_parameters = epp.ssh_parameters_up
+    Ncells = 4
+
+    # The SSH energy is the difference between the hopping energy with the phonon-modulated hoppings
+    # on the last imaginary time slice, and the hopping energy with the bare hoppings.
+    # There is one bond per unit cell.
+    fpi = FermionPathIntegral(tight_binding_parameters = tbp, β = epp.β, Δτ = epp.Δτ)
+    initialize!(fpi, epp)
+    G = rand(Xoshiro(4), Ncells, Ncells)
+    expected = measure_hopping_energy(tbp, fpi, G, 1) - measure_bare_hopping_energy(tbp, G, 1)
+    @test measure_ssh_energy(ssh_parameters, G, x, 1) ≈ expected
+
+    # a complex Green's function can be used with a real SSH coupling,
+    # and the measurement is linear in the Green's function
+    Gr = rand(Xoshiro(5), Ncells, Ncells)
+    Gi = rand(Xoshiro(6), Ncells, Ncells)
+    Gc = Gr + im * Gi
+    expected = measure_ssh_energy(ssh_parameters, Gr, x, 1) + im * measure_ssh_energy(ssh_parameters, Gi, x, 1)
+    @test measure_ssh_energy(ssh_parameters, Gc, x, 1) ≈ expected
+end

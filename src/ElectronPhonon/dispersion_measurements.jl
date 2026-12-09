@@ -61,8 +61,12 @@ function measure_dispersion_energy(
             Δx = x[p′,l] - ζ′[u] * x[p,l]
             # calculate the reduced mass M″ = (M⋅M′)/(M + M′)
             M″ = reduced_mass(M[p′], M[p])
-            # calculate dispersive potential energy
-            ϵ_disp += M″*(Ω′[u]^2*Δx^2 + Ω4′[u]^2*Δx^4/12)
+            # if both phonon modes are frozen (infinite mass) the reduced mass is infinite,
+            # and the dispersive coupling does not contribute to the energy
+            if isfinite(M″)
+                # calculate dispersive potential energy
+                ϵ_disp += M″*(Ω′[u]^2*Δx^2 + Ω4′[u]^2*Δx^4/12)
+            end
         end
     end
 

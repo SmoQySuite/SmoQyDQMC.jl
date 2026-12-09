@@ -747,7 +747,7 @@ function make_local_measurements!(
 
     # check if finite number of dispersive phonon coupling
     if ndispersion > 0
-        # make ssh coupling related measurements
+        # make dispersive phonon coupling related measurements
         for n in 1:ndispersion
             local_measurements["dispersion_energy"][n] += sgn * measure_dispersion_energy(electron_phonon_parameters, n)
         end
