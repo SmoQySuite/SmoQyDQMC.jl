@@ -56,7 +56,7 @@ function export_local_bins_to_h5(;
 )
 
     # construct path of directory containing HDF5 bin files
-    @assert isdir(datafolder)
+    _check_datafolder(datafolder)
     bin_folder = joinpath(datafolder, "bins")
 
     # if single pID is being exported
@@ -70,7 +70,7 @@ function export_local_bins_to_h5(;
         filename = joinpath(datafolder, @sprintf("%s.h5", filename_prefix))
         # if binned data for all pIDs is being exported
         if isempty(pIDs)
-            pIDs = collect( 0 : length(readdir(bin_folder)) - 1 )
+            pIDs = _merged_bin_pIDs(datafolder)
         end
     end
 
@@ -121,7 +121,7 @@ function export_local_bins_to_h5(;
     # close all the input HDF5 bin files
     close.(H5BinFiles)
 
-    return nothing
+    return filename
 end
 
 
@@ -134,7 +134,7 @@ end
         filename_prefix::String = "local_bins",
         pIDs::Union{Vector{Int},Int} = Int[],
         local_measurements::Vector{String} = String[],
-        decimals::Int = 9,
+        decimals::Int = 6,
         scientific_notation::Bool = false,
         delimiter::String = " "
     )
@@ -145,7 +145,7 @@ end
         filename_prefix::String = "local_bins",
         pIDs::Union{Vector{Int},Int} = Int[],
         local_measurements::Vector{String} = String[],
-        decimals::Int = 9,
+        decimals::Int = 6,
         scientific_notation::Bool = false,
         delimiter::String = " "
     )
@@ -171,7 +171,7 @@ function export_local_bins_to_csv(
 
     filename = nothing
     if iszero(MPI.Comm_rank(comm))
-        export_local_bins_to_csv(
+        filename = export_local_bins_to_csv(
             datafolder = datafolder,
             filename_prefix = filename_prefix,
             pIDs = pIDs,
@@ -199,7 +199,7 @@ function export_local_bins_to_csv(;
 )
 
     # construct path of directory containing HDF5 bin files
-    @assert isdir(datafolder)
+    _check_datafolder(datafolder)
     bin_folder = joinpath(datafolder, "bins")
 
     # if single pID is being exported
@@ -213,7 +213,7 @@ function export_local_bins_to_csv(;
         filename = joinpath(datafolder, @sprintf("%s.csv", filename_prefix))
         # if binned data for all pIDs is being exported
         if isempty(pIDs)
-            pIDs = collect( 0 : length(readdir(bin_folder)) - 1 )
+            pIDs = _merged_bin_pIDs(datafolder)
         end
     end
 
@@ -233,7 +233,7 @@ function export_local_bins_to_csv(;
     open(filename, "w") do file
 
         # write header to csv file
-        join(file, ["MEASUREMENT", "ID_TYPE", "PID", "ID", "BIN", "VALUE_REAL", "VALUE_IMAGE", "SIGN_REAL", "SIGN_IMAG"], delimiter)
+        join(file, ["MEASUREMENT", "ID_TYPE", "PID", "ID", "BIN", "VALUE_REAL", "VALUE_IMAG", "SIGN_REAL", "SIGN_IMAG"], delimiter)
         write(file, "\n")
 
         # iterate over local measurements
@@ -248,11 +248,11 @@ function export_local_bins_to_csv(;
                 # get the relevant pID
                 pID = pIDs[i]
 
-                # get input binned sign
-                Sign_In = H5BinFiles[i]["GLOBAL"]["sgn"]
+                # read in the binned sign
+                Sign_In = read(H5BinFiles[i]["GLOBAL"]["sgn"])
 
-                # get input measurement dataset
-                Measurement_In = H5BinFiles[i]["LOCAL"][measurement]
+                # read in the binned measurement
+                Measurement_In = read(H5BinFiles[i]["LOCAL"][measurement])
 
                 # iterate over IDs
                 for id in axes(Measurement_In, 2)

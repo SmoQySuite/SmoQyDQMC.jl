@@ -420,3 +420,13 @@ function _id_pair_index(CorrelationGroup::HDF5.Group, id_pair::NTuple{2,Int})
 
     return index
 end
+
+# Check that the data folder exists.
+function _check_datafolder(datafolder::String)
+
+    if !isdir(datafolder)
+        throw(ArgumentError("The data folder $datafolder does not exist."))
+    end
+
+    return nothing
+end

@@ -23,7 +23,7 @@ Export the binned data for a specified type of correlation to an HDF5 file livin
 The type of correlation function is specified by `type ∈ ("equal-time", "time-displaced", "integrated")`.
 Where the correlation function is in position or momentum space is given by `space ∈ ("momentum", "position")`.
 The `pIDs` keyword specifies for which process IDs the binned correlation data is exported.
-If `pIDs = Int[]`, then binned local measurements for all process IDs are exported.
+If `pIDs = Int[]`, then the binned correlation data for all process IDs is exported.
 """
 function export_correlation_bins_to_h5(
     # ARGUMENTS
@@ -60,11 +60,10 @@ function export_correlation_bins_to_h5(;
     pIDs::Union{Vector{Int},Int} = Int[]
 )
 
-    correlation, type, space = lowercase(correlation), lowercase(type), lowercase(space)
+    # standard correlation names are lowercase, while composite correlation names are used exactly as given
+    type, space = lowercase(type), lowercase(space)
     Type, Space = uppercase(type), uppercase(space)
-    @assert lowercase(type) ∈ ("equal-time", "time-displaced", "integrated")
-    @assert lowercase(space) ∈ ("momentum", "position")
-    @assert isdir(datafolder)
+    _check_correlation_export_arguments(datafolder, type, space)
     bin_folder = joinpath(datafolder, "bins")
 
     # filepath the HDF5 file will be written to
@@ -84,7 +83,7 @@ function export_correlation_bins_to_h5(;
         filename = joinpath(filepath, @sprintf("%s_%s_%s_bins.h5", correlation, space, type))
         # if binned data for all pIDs is being exported
         if isempty(pIDs)
-            pIDs = collect( 0 : length(readdir(bin_folder)) - 1 )
+            pIDs = _merged_bin_pIDs(datafolder)
         end
     end
 
@@ -114,14 +113,21 @@ function export_correlation_bins_to_h5(;
         # input correlation dataset
         Correlation_In = Correlation_Group_In[Space]
 
-        # record ID type and pairs
-        if haskey(attrs(Correlation_In), "ID_TYPE")
+        # record ID type and pairs, which are recorded for standard correlation measurements
+        if haskey(attrs(Correlation_Group_In), "ID_TYPE")
             attributes(file)["ID_TYPE"] = read_attribute(Correlation_Group_In, "ID_TYPE")
             attributes(file)["ID_PAIRS"] = read_attribute(Correlation_Group_In, "ID_PAIRS")
         end
 
-        # initialize dataset to contain binned data
+        # make sure the binned data has the same dimensions for every pID
         in_dims = size(Correlation_In)
+        for H5BinFile in H5BinFiles
+            if size(H5BinFile["CORRELATIONS"][Category][Type][correlation][Space]) != in_dims
+                throw(ArgumentError("The binned $correlation correlation data does not have the same dimensions for every pID."))
+            end
+        end
+
+        # initialize dataset to contain binned data
         N_bins = in_dims[1]
         out_dims = (N_bins, N_pIDs, in_dims[2:end]...)
         Data = create_dataset(file, "DATA", eltype(Correlation_In), out_dims)
@@ -136,11 +142,11 @@ function export_correlation_bins_to_h5(;
         # iterate over process IDs
         for i in eachindex(pIDs)
 
-            # get input correlation in dataset
-            Correlation_Group_In = H5BinFiles[1]["CORRELATIONS"][Category][Type][correlation][Space]
+            # get input correlation dataset for the current pID
+            Correlation_In = H5BinFiles[i]["CORRELATIONS"][Category][Type][correlation][Space]
 
             # record the data
-            Data[:,i,slice...] = read(Correlation_Group_In)
+            Data[:,i,slice...] = read(Correlation_In)
         end
     end
 
@@ -148,4 +154,18 @@ function export_correlation_bins_to_h5(;
     close.(H5BinFiles)
 
     return filename
+end
+
+# Check the arguments specifying a correlation measurement to export.
+function _check_correlation_export_arguments(datafolder::String, type::String, space::String)
+
+    _check_datafolder(datafolder)
+    if !in(type, ("equal-time", "time-displaced", "integrated"))
+        throw(ArgumentError("The correlation type \"$type\" must be \"equal-time\", \"time-displaced\" or \"integrated\"."))
+    end
+    if !in(space, ("momentum", "position"))
+        throw(ArgumentError("The space \"$space\" must be \"momentum\" or \"position\"."))
+    end
+
+    return nothing
 end

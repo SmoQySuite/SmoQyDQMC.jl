@@ -56,7 +56,7 @@ function export_global_bins_to_h5(;
 )
 
     # construct path of directory containing HDF5 bin files
-    @assert isdir(datafolder)
+    _check_datafolder(datafolder)
     bin_folder = joinpath(datafolder, "bins")
 
     # if single pID is being exported
@@ -70,7 +70,7 @@ function export_global_bins_to_h5(;
         filename = joinpath(datafolder, @sprintf("%s.h5", filename_prefix))
         # if binned data for all pIDs is being exported
         if isempty(pIDs)
-            pIDs = collect( 0 : length(readdir(bin_folder)) - 1 )
+            pIDs = _merged_bin_pIDs(datafolder)
         end
     end
 
@@ -92,8 +92,8 @@ function export_global_bins_to_h5(;
         # dimension labels
         attributes(H5GlobalFile)["DIM_LABELS"] = ["BIN", "PID"]
 
-        # get list of global measurements
-        global_measurements = isempty(global_measurements) ? keys(H5BinFiles[1]["GLOBAL"]) : global_measurements
+        # get list of global measurements, copying the passed list so that it is not modified
+        global_measurements = isempty(global_measurements) ? keys(H5BinFiles[1]["GLOBAL"]) : copy(global_measurements)
 
         # make sure the sign is included as a global measurement
         if !in("sgn", global_measurements)
@@ -125,7 +125,7 @@ end
         filename_prefix::String = "global_bins",
         pIDs::Union{Vector{Int},Int} = Int[],
         global_measurements::Vector{String} = String[],
-        decimals::Int = 9,
+        decimals::Int = 6,
         scientific_notation::Bool = false,
         delimiter::String = " "
     )
@@ -136,7 +136,7 @@ end
         filename_prefix::String = "global_bins",
         pIDs::Union{Vector{Int},Int} = Int[],
         global_measurements::Vector{String} = String[],
-        decimals::Int = 9,
+        decimals::Int = 6,
         scientific_notation::Bool = false,
         delimiter::String = " "
     )
@@ -190,7 +190,7 @@ function export_global_bins_to_csv(;
 )
 
     # construct path of directory containing HDF5 bin files
-    @assert isdir(datafolder)
+    _check_datafolder(datafolder)
     bin_folder = joinpath(datafolder, "bins")
 
     # if single pID is being exported
@@ -204,7 +204,7 @@ function export_global_bins_to_csv(;
         filename = joinpath(datafolder, @sprintf("%s.csv", filename_prefix))
         # if binned data for all pIDs is being exported
         if isempty(pIDs)
-            pIDs = collect( 0 : length(readdir(bin_folder)) - 1 )
+            pIDs = _merged_bin_pIDs(datafolder)
         end
     end
 
@@ -214,8 +214,8 @@ function export_global_bins_to_csv(;
     # open all the input HDF5 bin files
     H5BinFiles = [h5open(file, "r") for file in h5_bin_filenames]
 
-    # get list of global measurements
-    global_measurements = isempty(global_measurements) ? keys(H5BinFiles[1]["GLOBAL"]) : global_measurements
+    # get list of global measurements, copying the passed list so that it is not modified
+    global_measurements = isempty(global_measurements) ? keys(H5BinFiles[1]["GLOBAL"]) : copy(global_measurements)
 
     # make sure the sign is included as a global measurement
     if !in("sgn", global_measurements)
@@ -240,8 +240,8 @@ function export_global_bins_to_csv(;
                 # get the pID
                 pID = pIDs[i]
 
-                # get the measurement dataset
-                Measurement = H5BinFiles[i]["GLOBAL"][measurement]
+                # read in the binned measurement
+                Measurement = read(H5BinFiles[i]["GLOBAL"][measurement])
 
                 # iterate over bins
                 for bin in axes(Measurement, 1)

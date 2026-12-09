@@ -46,22 +46,17 @@ function export_local_stats_to_csv(
     if iszero(MPI.Comm_rank(comm))
 
         # make sure datafolder exists
-        @assert isdir(datafolder)
+        _check_datafolder(datafolder)
 
         # initialize function to convert floats to strings
         formatter = num_to_string_formatter(decimals, scientific_notation)
 
-        # open HDF5 stats file
-        h5filenamename = joinpath(datafolder, h5filename)
-        H5File = h5open(h5filenamename, "r")
-
-        # export local stats
-        csvfilename = _export_local_stats_to_csv(
-            datafolder, csvfilename_prefix, H5File, measurements, delimiter, formatter
-        )
-
-        # close the HDF5 file
-        close(H5File)
+        # export the stats from the HDF5 stats file
+        csvfilename = h5open(joinpath(datafolder, h5filename), "r") do H5File
+            _export_local_stats_to_csv(
+                datafolder, csvfilename_prefix, H5File, measurements, delimiter, formatter
+            )
+        end
     end
     MPI.Barrier(comm)
 
@@ -80,21 +75,17 @@ function export_local_stats_to_csv(;
 )
 
     # make sure datafolder exists
-    @assert isdir(datafolder)
+    _check_datafolder(datafolder)
 
     # initialize function to convert floats to strings
     formatter = num_to_string_formatter(decimals, scientific_notation)
 
-    # open HDF5 stats file
-    h5filenamename = joinpath(datafolder, h5filename)
-    H5File = h5open(h5filenamename, "r")
-
-    csvfilename = _export_local_stats_to_csv(
-        datafolder, csvfilename_prefix, H5File, measurements, delimiter, formatter
-    )
-
-    # close the HDF5 file
-    close(H5File)
+    # export the stats from the HDF5 stats file
+    csvfilename = h5open(joinpath(datafolder, h5filename), "r") do H5File
+        _export_local_stats_to_csv(
+            datafolder, csvfilename_prefix, H5File, measurements, delimiter, formatter
+        )
+    end
 
     return csvfilename
 end
@@ -142,9 +133,9 @@ function _export_local_stats_to_csv(
         # get the measurement group
         Measurement = Local[measurement]
 
-        # get datasets containing mean and error
-        Mean = Measurement["MEAN"]
-        Std = Measurement["STD"]
+        # read in the mean and error
+        Mean = read(Measurement["MEAN"])
+        Std = read(Measurement["STD"])
 
         # iterate over id's
         for id in axes(Mean,1)

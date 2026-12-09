@@ -22,6 +22,9 @@ function read_jld2_checkpoint(
     # flag to indicate whether checkpoint file was loaded successfully
     checkpoint_loaded = false
 
+    # the most recent error raised when attempting to load a checkpoint file
+    load_error = nothing
+
     # initialize checkpoint to nothing
     checkpoint = nothing
 
@@ -34,8 +37,8 @@ function read_jld2_checkpoint(
             checkpoint = JLD2.load(checkpoint_fn)
             # mark that the checkpoint has been loaded
             checkpoint_loaded = true
-        catch
-            nothing
+        catch e
+            load_error = e
         end
     end
 
@@ -48,8 +51,8 @@ function read_jld2_checkpoint(
             checkpoint = JLD2.load(checkpoint_fn)
             # mark that the checkpoint has been loaded
             checkpoint_loaded = true
-        catch
-            nothing
+        catch e
+            load_error = e
         end
     end
 
@@ -62,8 +65,8 @@ function read_jld2_checkpoint(
             checkpoint = JLD2.load(checkpoint_fn)
             # mark that the checkpoint has been loaded
             checkpoint_loaded = true
-        catch
-            nothing
+        catch e
+            load_error = e
         end
     end
 
@@ -71,7 +74,11 @@ function read_jld2_checkpoint(
     if !checkpoint_loaded
 
         # then throw an error
-        error("No JLD2 checkpoint file was successfully loaded from $(datafolder) for process ID (pID) $(pID).")
+        message = "No JLD2 checkpoint file was successfully loaded from $(datafolder) for process ID (pID) $(pID)."
+        if !isnothing(load_error)
+            message *= " The last error raised when loading a checkpoint file was: " * sprint(showerror, load_error)
+        end
+        error(message)
     end
 
     # record the checkpoint timestamp as the current time
@@ -98,14 +105,14 @@ end
         model_geometry::ModelGeometry,
         measurement_container::NamedTuple,
         # OPTIONAL KEYWORD ARGUMENTS
-        checkpoint_timestamp::T = 0.0,
-        checkpoint_freq::T = 0.0,
-        start_timestamp::T = 0.0,
-        runtime_limit::T = Inf,
+        checkpoint_timestamp::Real = 0.0,
+        checkpoint_freq::Real = 0.0,
+        start_timestamp::Real = 0.0,
+        runtime_limit::Real = Inf,
         error_code::Int = 13,
         # ARBITRARY KEYWORD ARGUMENTS WRITTEN TO CHECKPOINT
         kwargs...
-    ) where {T<:AbstractFloat}
+    )
 
     write_jld2_checkpoint(
         # ARGUMENTS
@@ -114,14 +121,14 @@ end
         model_geometry::ModelGeometry,
         measurement_container::NamedTuple,
         # OPTIONAL KEYWORD ARGUMENTS
-        checkpoint_timestamp::T = 0.0,
-        checkpoint_freq::T = 0.0,
-        start_timestamp::T = 0.0,
-        runtime_limit::T = Inf,
+        checkpoint_timestamp::Real = 0.0,
+        checkpoint_freq::Real = 0.0,
+        start_timestamp::Real = 0.0,
+        runtime_limit::Real = Inf,
         error_code::Int = 13,
         # ARBITRARY KEYWORD ARGUMENTS WRITTEN TO CHECKPOINT
         kwargs...
-    ) where {T<:AbstractFloat}
+    )
 
 Checkpoint a simulation by writing a new checkpoint file if necessary
 The checkpoint file is a [JLD2](https://github.com/JuliaIO/JLD2.jl) binary file.
@@ -133,10 +140,10 @@ The checkpoint file is a [JLD2](https://github.com/JuliaIO/JLD2.jl) binary file.
 
 # Keyword Arguments
 
-- `checkpoint_timestamp::T = 0.0`: (optional) Epoch timestamp of previously written checkpoint file.
-- `checkpoint_freq::T = 0.0`: (optional) Frequency with with checkpoint files are written; new checkpoint is written only if this many seconds has elapsed since previous checkpoint.
-- `start_timestamp::T = 0.0`: (optional) Epoch timestamp of the start time of the simulation.
-- `runtime_limit::T = Inf`: (optional) Maximum runtime for simulation in seconds; if after writing a new checkpoint file the next checkpoint file that would be written in the future exceeds the runtime limit then exit the simulation.
+- `checkpoint_timestamp::Real = 0.0`: (optional) Epoch timestamp of previously written checkpoint file.
+- `checkpoint_freq::Real = 0.0`: (optional) Frequency with with checkpoint files are written; new checkpoint is written only if this many seconds has elapsed since previous checkpoint.
+- `start_timestamp::Real = 0.0`: (optional) Epoch timestamp of the start time of the simulation.
+- `runtime_limit::Real = Inf`: (optional) Maximum runtime for simulation in seconds; if after writing a new checkpoint file the next checkpoint file that would be written in the future exceeds the runtime limit then exit the simulation.
 - `error_code::Int = 13`: (optional) Error code used to exit simulation if the runtime limit is exceeded.
 - `kwargs...`: Additional keyword arguments containing the information that will stored in the checkpoint file; keyword arguments can point to arbitrary Julia objects.
 
@@ -153,14 +160,14 @@ function write_jld2_checkpoint(
     model_geometry::ModelGeometry,
     measurement_container::NamedTuple,
     # OPTIONAL KEYWORD ARGUMENTS
-    checkpoint_timestamp::T = 0.0,
-    checkpoint_freq::T = 0.0,
-    start_timestamp::T = 0.0,
-    runtime_limit::T = Inf,
+    checkpoint_timestamp::Real = 0.0,
+    checkpoint_freq::Real = 0.0,
+    start_timestamp::Real = 0.0,
+    runtime_limit::Real = Inf,
     error_code::Int = 13,
     # ARBITRARY KEYWORD ARGUMENTS WRITTEN TO CHECKPOINT
     kwargs...
-) where {T<:AbstractFloat}
+)
 
     # write JLD2 checkpoint file
     checkpoint_timestamp = _write_jld2_checkpoint(
@@ -193,14 +200,14 @@ function write_jld2_checkpoint(
     model_geometry::ModelGeometry,
     measurement_container::NamedTuple,
     # OPTIONAL KEYWORD ARGUMENTS
-    checkpoint_timestamp::T = 0.0,
-    checkpoint_freq::T = 0.0,
-    start_timestamp::T = 0.0,
-    runtime_limit::T = Inf,
+    checkpoint_timestamp::Real = 0.0,
+    checkpoint_freq::Real = 0.0,
+    start_timestamp::Real = 0.0,
+    runtime_limit::Real = Inf,
     error_code::Int = 13,
     # ARBITRARY KEYWORD ARGUMENTS WRITTEN TO CHECKPOINT
     kwargs...
-) where {T<:AbstractFloat}
+)
 
     # write JLD2 checkpoint file
     checkpoint_timestamp = _write_jld2_checkpoint(
@@ -224,14 +231,14 @@ end
 function _write_jld2_checkpoint(
     # Arguments
     simulation_info::SimulationInfo,
-    previous_checkpoint_timestamp::T,
-    checkpoint_freq::T;
+    previous_checkpoint_timestamp::Real,
+    checkpoint_freq::Real;
     # Required Keyword Arguments
     model_geometry::ModelGeometry,
     measurement_container::NamedTuple,
     # Arbitrary Keyword Arguments
     kwargs...
-) where {T<:AbstractFloat}
+)
 
     # get current timestamp
     timestamp = time()
@@ -307,16 +314,10 @@ end
 @doc raw"""
     rm_jld2_checkpoints(
         # ARGUMENTS
-        comm::MPI.Comm,
         simulation_info::SimulationInfo
     )
 
-    rm_jld2_checkpoints(
-        # ARGUMENTS
-        simulation_info::SimulationInfo
-    )
-
-Delete the JLD2 checkpoint files.
+Delete the JLD2 checkpoint files written by the process with ID `simulation_info.pID`.
 """
 function rm_jld2_checkpoints(
     simulation_info::SimulationInfo
@@ -366,6 +367,8 @@ were written to such that the directory name now begins with `"complete_"`, maki
 simpler to identify which simulations no longer need to be resumed if checkpointing
 is being used. This function also deletes the any checkpoint files written using
 the [`write_jld2_checkpoint`](@ref) function if `delete_jld2_checkpoints = true`.
+An `ArgumentError` is thrown if the directory the data folder would be renamed to already exists,
+so that it is not overwritten.
 """
 function rename_complete_simulation(
     # Arguments
@@ -388,12 +391,15 @@ function rename_complete_simulation(
         pID = pID
     )
 
+    # make sure an existing directory is not overwritten, where every process checks before any renaming happens
+    _check_complete_datafolder(simulation_info_complete)
+
     # synchronize MPI processes
     MPI.Barrier(comm)
 
-    # have pID = 0 process rename data folder
-    if iszero(pID)
-        mv(datafolder, simulation_info_complete.datafolder, force = true)
+    # have the root process rename data folder
+    if iszero(MPI.Comm_rank(comm))
+        mv(datafolder, simulation_info_complete.datafolder)
     end
 
     # synchronize MPI processes
@@ -429,8 +435,11 @@ function rename_complete_simulation(
         pID = pID
     )
 
+    # make sure an existing directory is not overwritten
+    _check_complete_datafolder(simulation_info_complete)
+
     # rename data folder
-    mv(datafolder, simulation_info_complete.datafolder, force = true)
+    mv(datafolder, simulation_info_complete.datafolder)
 
     # if deleting checkpointing files
     if delete_jld2_checkpoints
@@ -440,4 +449,14 @@ function rename_complete_simulation(
     end
 
     return simulation_info_complete
+end
+
+# Check that the directory a completed simulation's data folder will be renamed to does not already exist.
+function _check_complete_datafolder(simulation_info_complete::SimulationInfo)
+
+    if ispath(simulation_info_complete.datafolder)
+        throw(ArgumentError("Cannot rename the data folder of the completed simulation to $(simulation_info_complete.datafolder), as it already exists."))
+    end
+
+    return nothing
 end

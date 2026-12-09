@@ -7,7 +7,7 @@
         correlation::String,
         type::String,
         space::String,
-        h5filename::HDF5.File = "stats.h5",
+        h5filename::String = "stats.h5",
         decimals::Int = 6,
         scientific_notation::Bool = false,
         delimiter::String = " "
@@ -19,13 +19,17 @@
         correlation::String,
         type::String,
         space::String,
-        h5filename::HDF5.File = "stats.h5",
+        h5filename::String = "stats.h5",
         decimals::Int = 6,
         scientific_notation::Bool = false,
         delimiter::String = " "
     )
 
-Export statistics for specified type of correlation function from HDF5 file to a CSV file.
+Export the statistics for a specified type of correlation function from the HDF5 stats file `h5filename` in `datafolder`
+to a CSV file in the directory `/datafolder/type/correlation`, returning the name of the CSV file.
+The type of correlation function is specified by `type ∈ ("equal-time", "time-displaced", "integrated")`.
+Where the correlation function is in position or momentum space is given by `space ∈ ("momentum", "position")`.
+Displacements and imaginary-time slices are counted from zero.
 """
 function export_correlation_stats_to_csv(
     # ARGUMENTS
@@ -45,22 +49,16 @@ function export_correlation_stats_to_csv(
     csvfilename = nothing
     if iszero(MPI.Comm_rank(comm))
 
-        # make sure datafolder exists
-        @assert isdir(datafolder)
-
-        # initialize function to convert floats to strings
-        formatter = num_to_string_formatter(decimals, scientific_notation)
-
-        # open HDF5 stats file
-        h5filenamename = joinpath(datafolder, h5filename)
-        H5File = h5open(h5filenamename, "r")
-
-        csvfilename = _export_correlation_stats_to_csv(
-            datafolder, correlation, type, space, H5File, delimiter, formatter
+        csvfilename = export_correlation_stats_to_csv(
+            datafolder = datafolder,
+            correlation = correlation,
+            type = type,
+            space = space,
+            h5filename = h5filename,
+            decimals = decimals,
+            scientific_notation = scientific_notation,
+            delimiter = delimiter
         )
-
-        # close the HDF5 file
-        close(H5File)
     end
     MPI.Barrier(comm)
 
@@ -79,22 +77,19 @@ function export_correlation_stats_to_csv(;
     delimiter::String = " "
 )
 
-    # make sure datafolder exists
-    @assert isdir(datafolder)
+    # standard correlation names are lowercase, while composite correlation names are used exactly as given
+    type, space = lowercase(type), lowercase(space)
+    _check_correlation_export_arguments(datafolder, type, space)
 
     # initialize function to convert floats to strings
     formatter = num_to_string_formatter(decimals, scientific_notation)
 
-    # open HDF5 stats file
-    h5filenamename = joinpath(datafolder, h5filename)
-    H5File = h5open(h5filenamename, "r")
-
-    csvfile = _export_correlation_stats_to_csv(
-        datafolder, correlation, type, space, H5File, delimiter, formatter
-    )
-
-    # close the HDF5 file
-    close(H5File)
+    # export the stats from the HDF5 stats file
+    csvfile = h5open(joinpath(datafolder, h5filename), "r") do H5File
+        _export_correlation_stats_to_csv(
+            datafolder, correlation, type, space, H5File, delimiter, formatter
+        )
+    end
 
     return csvfile
 end
@@ -163,9 +158,9 @@ function _export_composite_correlation_stats_to_csv(
     # extract correlation group
     Correlation = H5File["CORRELATIONS"]["COMPOSITE"][type][correlation][space]
     
-    # get mean and std datasets
-    Mean = Correlation["MEAN"]
-    Std = Correlation["STD"]
+    # read in the mean and error
+    Mean = read(Correlation["MEAN"])
+    Std = read(Correlation["STD"])
 
     # get dimensions of datasets
     dims = size(Mean)
@@ -236,9 +231,9 @@ function _export_standard_correlation_stats_to_csv(
     # extract correlation group
     Correlation = Correlation_Group[space]
     
-    # get mean and std datasets
-    Mean = Correlation["MEAN"]
-    Std = Correlation["STD"]
+    # read in the mean and error
+    Mean = read(Correlation["MEAN"])
+    Std = read(Correlation["STD"])
 
     # get dimensions of datasets
     dims = size(Mean)

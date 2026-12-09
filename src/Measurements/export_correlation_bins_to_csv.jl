@@ -31,7 +31,7 @@ Export the binned data for a specified type of correlation to an CSV file living
 The type of correlation function is specified by `type ∈ ("equal-time", "time-displaced", "integrated")`.
 Where the correlation function is in position or momentum space is given by `space ∈ ("momentum", "position")`.
 The `pIDs` keyword specifies for which process IDs the binned correlation data is exported.
-If `pIDs = Int[]`, then binned local measurements for all process IDs are exported.
+If `pIDs = Int[]`, then the binned correlation data for all process IDs is exported.
 If `write_index_key = true`, then another CSV file is written to the `/datafolder/type/correlation/space` directory which provides a key
 on how to interpret the `INDEX` column appearing in the CSV file containing the binned data.
 """
@@ -52,7 +52,7 @@ function export_correlation_bins_to_csv(
 
     filename = nothing
     if iszero(MPI.Comm_rank(comm))
-        export_correlation_bins_to_csv(
+        filename = export_correlation_bins_to_csv(
             datafolder = datafolder,
             correlation = correlation,
             type = type,
@@ -82,11 +82,10 @@ function export_correlation_bins_to_csv(;
     delimiter::String = " "
 )
 
-    correlation, type, space = lowercase(correlation), lowercase(type), lowercase(space)
+    # standard correlation names are lowercase, while composite correlation names are used exactly as given
+    type, space = lowercase(type), lowercase(space)
     Type, Space = uppercase(type), uppercase(space)
-    @assert lowercase(type) ∈ ("equal-time", "time-displaced", "integrated")
-    @assert lowercase(space) ∈ ("momentum", "position")
-    @assert isdir(datafolder)
+    _check_correlation_export_arguments(datafolder, type, space)
     bin_folder = joinpath(datafolder, "bins")
 
     # filepath the HDF5 file will be written to
@@ -106,7 +105,7 @@ function export_correlation_bins_to_csv(;
         filename = joinpath(filepath, @sprintf("%s_%s_%s_bins.csv", correlation, space, type))
         # if binned data for all pIDs is being exported
         if isempty(pIDs)
-            pIDs = collect( 0 : length(readdir(bin_folder)) - 1 )
+            pIDs = _merged_bin_pIDs(datafolder)
         end
     end
 
@@ -174,11 +173,11 @@ function export_correlation_bins_to_csv(;
             # get the HDF5 bin file
             H5BinFile = H5BinFiles[i]
 
-            # get the relevant dataset
-            Correlation = H5BinFile["CORRELATIONS"][Category][Type][correlation][Space]
+            # read in the binned correlation data
+            Correlation = read(H5BinFile["CORRELATIONS"][Category][Type][correlation][Space])
 
-            # get the binned sign data
-            Sign = H5BinFile["GLOBAL"]["sgn"]
+            # read in the binned sign data
+            Sign = read(H5BinFile["GLOBAL"]["sgn"])
 
             # get the dimensions to iterate over
             dims = size(Correlation)
@@ -258,10 +257,10 @@ function write_standard_index_key(
             # get the ID pair
             id_1, id_2 = id_pairs[c.I[end]]
 
-            # index line
+            # index line, with displacements and imaginary-time slices counted from 0
             join(
                 file,
-                [i, id_2, id_1, c.I[end-1:-1:1]...],
+                [i, id_2, id_1, (c.I[end-1:-1:1] .- 1)...],
                 delimiter
             )
             write(file, "\n")
@@ -271,7 +270,7 @@ function write_standard_index_key(
     return nothing
 end
 
-# write index key for standard correlation
+# write index key for composite correlation
 function write_composite_index_key(
     filename::String,
     H5BinFile::HDF5.File,
@@ -307,10 +306,10 @@ function write_composite_index_key(
         # iterate over indices
         for (i, c) in enumerate(CartesianIndices(dims))
 
-            # index line
+            # index line, with displacements and imaginary-time slices counted from 0
             join(
                 file,
-                [i, c.I[end:-1:2]...],
+                [i, (c.I[end:-1:1] .- 1)...],
                 delimiter
             )
             write(file, "\n")
