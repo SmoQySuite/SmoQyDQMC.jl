@@ -35,12 +35,12 @@
 
     # Everything needed to call the update functions when only a single spin species is simulated.
     # `interaction` is e.g. a HubbardParameters, and `hst` is a single HST or a tuple of HSTs.
-    function single_spin_dqmc(model_geometry, bond_x, bond_y, interaction, hst, rng)
+    function single_spin_dqmc(model_geometry, bond_x, bond_y, interaction, hst, rng; symmetric = false, checkerboard = false)
         tbp = tight_binding_parameters(model_geometry, bond_x, bond_y, rng)
         fpi = FermionPathIntegral(tight_binding_parameters = tbp, β = β, Δτ = Δτ)
         initialize!(fpi, interaction)
         initialize!(fpi, hst)
-        B = initialize_propagators(fpi, symmetric = false, checkerboard = false)
+        B = initialize_propagators(fpi, symmetric = symmetric, checkerboard = checkerboard)
         fgc = dqmcf.FermionGreensCalculator(B, β, Δτ, n_stab)
         fgc_alt = dqmcf.FermionGreensCalculator(fgc)
         G = zeros(eltype(B[1]), size(B[1]))
@@ -49,14 +49,14 @@
     end
 
     # Everything needed to call the update functions when both spin species are simulated.
-    function two_spin_dqmc(model_geometry, bond_x, bond_y, interaction, hst, rng)
+    function two_spin_dqmc(model_geometry, bond_x, bond_y, interaction, hst, rng; symmetric = false, checkerboard = false)
         tbp = tight_binding_parameters(model_geometry, bond_x, bond_y, rng)
         fpi_up = FermionPathIntegral(tight_binding_parameters = tbp, β = β, Δτ = Δτ)
         fpi_dn = FermionPathIntegral(tight_binding_parameters = tbp, β = β, Δτ = Δτ)
         initialize!(fpi_up, fpi_dn, interaction)
         initialize!(fpi_up, fpi_dn, hst)
-        Bup = initialize_propagators(fpi_up, symmetric = false, checkerboard = false)
-        Bdn = initialize_propagators(fpi_dn, symmetric = false, checkerboard = false)
+        Bup = initialize_propagators(fpi_up, symmetric = symmetric, checkerboard = checkerboard)
+        Bdn = initialize_propagators(fpi_dn, symmetric = symmetric, checkerboard = checkerboard)
         fgc_up = dqmcf.FermionGreensCalculator(Bup, β, Δτ, n_stab)
         fgc_dn = dqmcf.FermionGreensCalculator(Bdn, β, Δτ, n_stab)
         fgc_up_alt = dqmcf.FermionGreensCalculator(fgc_up)
@@ -67,6 +67,16 @@
         logdetGdn, sgndetGdn = dqmcf.calculate_equaltime_greens!(Gdn, fgc_dn)
         return (; Gup, logdetGup, sgndetGup, Gdn, logdetGdn, sgndetGdn,
                   fpi_up, fpi_dn, fgc_up, fgc_dn, fgc_up_alt, fgc_dn_alt, Bup, Bdn)
+    end
+
+    # Equal-time Green's function calculated from scratch, using new propagators built from
+    # the current state of the fermion path integral.
+    function greens_from_scratch(fpi; symmetric, checkerboard)
+        B = initialize_propagators(fpi, symmetric = symmetric, checkerboard = checkerboard)
+        fgc = dqmcf.FermionGreensCalculator(B, β, Δτ, n_stab)
+        G = zeros(eltype(B[1]), size(B[1]))
+        logdetG, sgndetG = dqmcf.calculate_equaltime_greens!(G, fgc)
+        return G, logdetG
     end
 end
 
@@ -190,6 +200,80 @@ end
     # One acceptance rate is returned for each HST, as a tuple.
     @test acceptance_rates isa NTuple{2, Float64}
     @test all(a -> 0 <= a <= 1, acceptance_rates)
+end
+
+@testitem "local_updates! keeps G correct for every propagator type (one spin species)" setup=[HSTSetup] begin
+
+    # The Green's function is recalculated from scratch at the end of every sweep, so a mistake
+    # in how G is propagated or wrapped during the sweep shows up as a large error δG corrected
+    # by numerical stabilization. Therefore δG must stay tiny (n_stab is held fixed, since otherwise
+    # a large error would decrement n_stab and reset δG to zero), and after each sweep G must match
+    # one calculated from scratch. Two sweeps are done so that both the forward and the reverse
+    # direction through imaginary time are checked.
+    function check_two_sweeps(; symmetric, checkerboard)
+        rng = Xoshiro(1)
+        model_geometry, bond_x, bond_y = square_lattice()
+        hubbard = hubbard_parameters(model_geometry, -4.0, rng)
+        hst = HubbardDensityHirschHST(β = β, Δτ = Δτ, hubbard_parameters = hubbard, rng = rng)
+        (; G, logdetG, sgndetG, fpi, fgc, B) = single_spin_dqmc(
+            model_geometry, bond_x, bond_y, hubbard, hst, rng;
+            symmetric = symmetric, checkerboard = checkerboard
+        )
+        for sweep in 1:2
+            (acceptance_rate, logdetG, sgndetG, δG, δθ) = local_updates!(
+                G, logdetG, sgndetG, hst;
+                fermion_path_integral = fpi, fermion_greens_calculator = fgc, B = B,
+                δG = 0.0, δθ = 0.0, rng = rng, update_stabilization_frequency = false
+            )
+            @test acceptance_rate > 0
+            @test δG < 1e-8
+            G_exact, logdetG_exact = greens_from_scratch(fpi; symmetric = symmetric, checkerboard = checkerboard)
+            @test maximum(abs, G - G_exact) < 1e-8
+            @test logdetG ≈ logdetG_exact
+        end
+    end
+
+    check_two_sweeps(symmetric = false, checkerboard = false)
+    check_two_sweeps(symmetric = true,  checkerboard = false)
+    check_two_sweeps(symmetric = false, checkerboard = true)
+    check_two_sweeps(symmetric = true,  checkerboard = true)
+end
+
+@testitem "local_updates! keeps G correct for every propagator type (two spin species)" setup=[HSTSetup] begin
+
+    # Same as the one spin species test, using a spin-channel HST.
+    function check_two_sweeps(; symmetric, checkerboard)
+        rng = Xoshiro(1)
+        model_geometry, bond_x, bond_y = square_lattice()
+        hubbard = hubbard_parameters(model_geometry, 4.0, rng)
+        hst = HubbardSpinHirschHST(β = β, Δτ = Δτ, hubbard_parameters = hubbard, rng = rng)
+        (; Gup, logdetGup, sgndetGup, Gdn, logdetGdn, sgndetGdn,
+           fpi_up, fpi_dn, fgc_up, fgc_dn, Bup, Bdn) = two_spin_dqmc(
+            model_geometry, bond_x, bond_y, hubbard, hst, rng;
+            symmetric = symmetric, checkerboard = checkerboard
+        )
+        for sweep in 1:2
+            (acceptance_rate, logdetGup, sgndetGup, logdetGdn, sgndetGdn, δG, δθ) = local_updates!(
+                Gup, logdetGup, sgndetGup, Gdn, logdetGdn, sgndetGdn, hst;
+                fermion_path_integral_up = fpi_up, fermion_path_integral_dn = fpi_dn,
+                fermion_greens_calculator_up = fgc_up, fermion_greens_calculator_dn = fgc_dn,
+                Bup = Bup, Bdn = Bdn, δG = 0.0, δθ = 0.0, rng = rng, update_stabilization_frequency = false
+            )
+            @test acceptance_rate > 0
+            @test δG < 1e-8
+            Gup_exact, logdetGup_exact = greens_from_scratch(fpi_up; symmetric = symmetric, checkerboard = checkerboard)
+            Gdn_exact, logdetGdn_exact = greens_from_scratch(fpi_dn; symmetric = symmetric, checkerboard = checkerboard)
+            @test maximum(abs, Gup - Gup_exact) < 1e-8
+            @test maximum(abs, Gdn - Gdn_exact) < 1e-8
+            @test logdetGup ≈ logdetGup_exact
+            @test logdetGdn ≈ logdetGdn_exact
+        end
+    end
+
+    check_two_sweeps(symmetric = false, checkerboard = false)
+    check_two_sweeps(symmetric = true,  checkerboard = false)
+    check_two_sweeps(symmetric = false, checkerboard = true)
+    check_two_sweeps(symmetric = true,  checkerboard = true)
 end
 
 @testitem "reflection_update! and swap_update! with one spin-symmetric HST" setup=[HSTSetup] begin

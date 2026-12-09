@@ -177,9 +177,6 @@ function local_updates!(
 
     @assert !( (H<:Real) &&  (T<:Complex)) "Green's function matrices are real while Hubbard-Stratonovich transformation is complex."
 
-    # get temporary storage matrix
-    G′ = fermion_greens_calculator_up.G′
-
     # record acceptance rate
     acceptance_rate = zero(R)
 
@@ -187,19 +184,17 @@ function local_updates!(
     for l in fermion_greens_calculator_up
 
         # Propagate equal-time Green's function matrix to current imaginary time G(τ±Δτ,τ±Δτ) ==> G(τ,τ)
-        # depending on whether iterating over imaginary time in the forward or reverse direction
-        propagate_equaltime_greens!(Gup, fermion_greens_calculator_up, Bup)
-        propagate_equaltime_greens!(Gdn, fermion_greens_calculator_dn, Bdn)
+        # depending on whether iterating over imaginary time in the forward or reverse direction.
+        # With partially_wrapped = true, during the sweep G holds the partially wrapped Green's function
+        # G̃(τ,τ) = exp(+Δτ⋅K[l]/2)⋅G(τ,τ)⋅exp(-Δτ⋅K[l]/2) if B[l] = exp(-Δτ⋅K[l]/2)⋅exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]/2),
+        # which is the matrix local updates to exp(-Δτ⋅V[l]) act on. If B[l] = exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]),
+        # then G̃(τ,τ) = G(τ,τ). G is the regular G(τ,τ) again at the end of the sweep.
+        propagate_equaltime_greens!(Gup, fermion_greens_calculator_up, Bup, partially_wrapped = true)
+        propagate_equaltime_greens!(Gdn, fermion_greens_calculator_dn, Bdn, partially_wrapped = true)
 
         # get propagators for current time slice
         Bup_l = Bup[l]::P
         Bdn_l = Bdn[l]::P
-
-        # apply the transformation G̃(τ,τ) = exp(+Δτ⋅K[l]/2)⋅G(τ,τ)⋅exp(-Δτ⋅K[l]/2)
-        # if B[l] = exp(-Δτ⋅K[l]/2)⋅exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]/2),
-        # otherwise nothing when B[l] = exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l])
-        partially_wrap_greens_reverse!(Gup, Bup_l, G′)
-        partially_wrap_greens_reverse!(Gdn, Bdn_l, G′)
 
         # perform local updates for the current imaginary-time slice
         acceptance_rate_l, logdetGup, sgndetGup, logdetGdn, sgndetGdn = _local_updates!(
@@ -209,15 +204,9 @@ function local_updates!(
         )
         acceptance_rate += acceptance_rate_l
 
-        # apply the transformation G(τ,τ) = exp(-Δτ⋅K[l]/2)⋅G̃(τ,τ)⋅exp(+Δτ⋅K[l]/2)
-        # if B[l] = exp(-Δτ⋅K[l]/2)⋅exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]/2),
-        # otherwise nothing when B[l] = exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l])
-        partially_wrap_greens_forward!(Gup, Bup_l, G′)
-        partially_wrap_greens_forward!(Gdn, Bdn_l, G′)
-
         # Periodically re-calculate the Green's function matrix for numerical stability.
-        logdetGup, sgndetGup, δGup, δθup = stabilize_equaltime_greens!(Gup, logdetGup, sgndetGup, fermion_greens_calculator_up, Bup, update_B̄=true)
-        logdetGdn, sgndetGdn, δGdn, δθdn = stabilize_equaltime_greens!(Gdn, logdetGdn, sgndetGdn, fermion_greens_calculator_dn, Bdn, update_B̄=true)
+        logdetGup, sgndetGup, δGup, δθup = stabilize_equaltime_greens!(Gup, logdetGup, sgndetGup, fermion_greens_calculator_up, Bup, update_B̄ = true, partially_wrapped = true)
+        logdetGdn, sgndetGdn, δGdn, δθdn = stabilize_equaltime_greens!(Gdn, logdetGdn, sgndetGdn, fermion_greens_calculator_dn, Bdn, update_B̄ = true, partially_wrapped = true)
 
         # record the max errors
         δG = maximum((δG, δGup, δGdn))
@@ -308,9 +297,6 @@ function local_updates!(
     @assert all(hst -> isa(hst, AbstractHST), hst_parameters)
     @assert all(hst -> !((H<:Real) && (_hst_field_type(hst)<:Complex)), hst_parameters) "Green's function matrices are real while Hubbard-Stratonovich transformation is complex."
 
-    # get temporary storage matrix
-    G′ = fermion_greens_calculator_up.G′
-
     # initialize vector to record acceptance rates
     acceptance_rates = @MVector zeros(R, length(hst_parameters))
 
@@ -321,19 +307,17 @@ function local_updates!(
     for l in fermion_greens_calculator_up
 
         # Propagate equal-time Green's function matrix to current imaginary time G(τ±Δτ,τ±Δτ) ==> G(τ,τ)
-        # depending on whether iterating over imaginary time in the forward or reverse direction
-        propagate_equaltime_greens!(Gup, fermion_greens_calculator_up, Bup)
-        propagate_equaltime_greens!(Gdn, fermion_greens_calculator_dn, Bdn)
+        # depending on whether iterating over imaginary time in the forward or reverse direction.
+        # With partially_wrapped = true, during the sweep G holds the partially wrapped Green's function
+        # G̃(τ,τ) = exp(+Δτ⋅K[l]/2)⋅G(τ,τ)⋅exp(-Δτ⋅K[l]/2) if B[l] = exp(-Δτ⋅K[l]/2)⋅exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]/2),
+        # which is the matrix local updates to exp(-Δτ⋅V[l]) act on. If B[l] = exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]),
+        # then G̃(τ,τ) = G(τ,τ). G is the regular G(τ,τ) again at the end of the sweep.
+        propagate_equaltime_greens!(Gup, fermion_greens_calculator_up, Bup, partially_wrapped = true)
+        propagate_equaltime_greens!(Gdn, fermion_greens_calculator_dn, Bdn, partially_wrapped = true)
 
         # get propagators for current time slice
         Bup_l = Bup[l]::P
         Bdn_l = Bdn[l]::P
-
-        # apply the transformation G̃(τ,τ) = exp(+Δτ⋅K[l]/2)⋅G(τ,τ)⋅exp(-Δτ⋅K[l]/2)
-        # if B[l] = exp(-Δτ⋅K[l]/2)⋅exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]/2),
-        # otherwise nothing when B[l] = exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l])
-        partially_wrap_greens_reverse!(Gup, Bup_l, G′)
-        partially_wrap_greens_reverse!(Gdn, Bdn_l, G′)
 
         # iterate over different types of Hubbard-Stratonovich Transformations
         for n in 1:N
@@ -349,15 +333,9 @@ function local_updates!(
             acceptance_rates[n] += acceptance_rate_l
         end
 
-        # apply the transformation G(τ,τ) = exp(-Δτ⋅K[l]/2)⋅G̃(τ,τ)⋅exp(+Δτ⋅K[l]/2)
-        # if B[l] = exp(-Δτ⋅K[l]/2)⋅exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]/2),
-        # otherwise nothing when B[l] = exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l])
-        partially_wrap_greens_forward!(Gup, Bup_l, G′)
-        partially_wrap_greens_forward!(Gdn, Bdn_l, G′)
-
         # Periodically re-calculate the Green's function matrix for numerical stability.
-        logdetGup, sgndetGup, δGup, δθup = stabilize_equaltime_greens!(Gup, logdetGup, sgndetGup, fermion_greens_calculator_up, Bup, update_B̄=true)
-        logdetGdn, sgndetGdn, δGdn, δθdn = stabilize_equaltime_greens!(Gdn, logdetGdn, sgndetGdn, fermion_greens_calculator_dn, Bdn, update_B̄=true)
+        logdetGup, sgndetGup, δGup, δθup = stabilize_equaltime_greens!(Gup, logdetGup, sgndetGup, fermion_greens_calculator_up, Bup, update_B̄ = true, partially_wrapped = true)
+        logdetGdn, sgndetGdn, δGdn, δθdn = stabilize_equaltime_greens!(Gdn, logdetGdn, sgndetGdn, fermion_greens_calculator_dn, Bdn, update_B̄ = true, partially_wrapped = true)
 
         # record the max errors
         δG = maximum((δG, δGup, δGdn))
@@ -435,9 +413,6 @@ function local_updates!(
 
     @assert !( (H<:Real) &&  (T<:Complex)) "Green's function matrices are real while Hubbard-Stratonovich transformation is complex."
 
-    # get temporary storage matrix
-    G′ = fermion_greens_calculator.G′
-
     # record acceptance rate
     acceptance_rate = zero(R)
 
@@ -445,16 +420,15 @@ function local_updates!(
     for l in fermion_greens_calculator
 
         # Propagate equal-time Green's function matrix to current imaginary time G(τ±Δτ,τ±Δτ) ==> G(τ,τ)
-        # depending on whether iterating over imaginary time in the forward or reverse direction
-        propagate_equaltime_greens!(G, fermion_greens_calculator, B)
+        # depending on whether iterating over imaginary time in the forward or reverse direction.
+        # With partially_wrapped = true, during the sweep G holds the partially wrapped Green's function
+        # G̃(τ,τ) = exp(+Δτ⋅K[l]/2)⋅G(τ,τ)⋅exp(-Δτ⋅K[l]/2) if B[l] = exp(-Δτ⋅K[l]/2)⋅exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]/2),
+        # which is the matrix local updates to exp(-Δτ⋅V[l]) act on. If B[l] = exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]),
+        # then G̃(τ,τ) = G(τ,τ). G is the regular G(τ,τ) again at the end of the sweep.
+        propagate_equaltime_greens!(G, fermion_greens_calculator, B, partially_wrapped = true)
 
         # get propagators for current time slice
         B_l = B[l]
-
-        # apply the transformation G̃(τ,τ) = exp(+Δτ⋅K[l]/2)⋅G(τ,τ)⋅exp(-Δτ⋅K[l]/2)
-        # if B[l] = exp(-Δτ⋅K[l]/2)⋅exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]/2),
-        # otherwise nothing when B[l] = exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l])
-        partially_wrap_greens_reverse!(G, B_l, G′)
 
         # perform local update for current imaginary-time slice
         acceptance_rate_l, logdetG, sgndetG = _local_updates!(
@@ -464,13 +438,8 @@ function local_updates!(
         )
         acceptance_rate += acceptance_rate_l
 
-        # apply the transformation G(τ,τ) = exp(-Δτ⋅K[l]/2)⋅G̃(τ,τ)⋅exp(+Δτ⋅K[l]/2)
-        # if B[l] = exp(-Δτ⋅K[l]/2)⋅exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]/2),
-        # otherwise nothing when B[l] = exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l])
-        partially_wrap_greens_forward!(G, B_l, G′)
-
         # Periodically re-calculate the Green's function matrix for numerical stability.
-        logdetG, sgndetG, δG′, δθ′ = stabilize_equaltime_greens!(G, logdetG, sgndetG, fermion_greens_calculator, B, update_B̄=true)
+        logdetG, sgndetG, δG′, δθ′ = stabilize_equaltime_greens!(G, logdetG, sgndetG, fermion_greens_calculator, B, update_B̄ = true, partially_wrapped = true)
 
         # record the max errors
         δG = max(δG, δG′)
@@ -544,9 +513,6 @@ function local_updates!(
     @assert all(hst -> isa(hst, AbstractSymHST), hst_parameters) "All Hubbard-Stratonovich transformations must be spin-symmetric (AbstractSymHST) when a single spin species is simulated."
     @assert all(hst -> !((H<:Real) && (_hst_field_type(hst)<:Complex)), hst_parameters) "Green's function matrices are real while Hubbard-Stratonovich transformation is complex."
 
-    # get temporary storage matrix
-    G′ = fermion_greens_calculator.G′
-
     # initialize vector to record acceptance rates
     acceptance_rates = @MVector zeros(R, length(hst_parameters))
 
@@ -557,16 +523,15 @@ function local_updates!(
     for l in fermion_greens_calculator
 
         # Propagate equal-time Green's function matrix to current imaginary time G(τ±Δτ,τ±Δτ) ==> G(τ,τ)
-        # depending on whether iterating over imaginary time in the forward or reverse direction
-        propagate_equaltime_greens!(G, fermion_greens_calculator, B)
+        # depending on whether iterating over imaginary time in the forward or reverse direction.
+        # With partially_wrapped = true, during the sweep G holds the partially wrapped Green's function
+        # G̃(τ,τ) = exp(+Δτ⋅K[l]/2)⋅G(τ,τ)⋅exp(-Δτ⋅K[l]/2) if B[l] = exp(-Δτ⋅K[l]/2)⋅exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]/2),
+        # which is the matrix local updates to exp(-Δτ⋅V[l]) act on. If B[l] = exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]),
+        # then G̃(τ,τ) = G(τ,τ). G is the regular G(τ,τ) again at the end of the sweep.
+        propagate_equaltime_greens!(G, fermion_greens_calculator, B, partially_wrapped = true)
 
         # get propagators for current time slice
         B_l = B[l]
-
-        # apply the transformation G̃(τ,τ) = exp(+Δτ⋅K[l]/2)⋅G(τ,τ)⋅exp(-Δτ⋅K[l]/2)
-        # if B[l] = exp(-Δτ⋅K[l]/2)⋅exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]/2),
-        # otherwise nothing when B[l] = exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l])
-        partially_wrap_greens_reverse!(G, B_l, G′)
 
         # iterate over different types of Hubbard-Stratonovich Transformations
         for n in 1:N
@@ -582,13 +547,8 @@ function local_updates!(
             acceptance_rates[n] += acceptance_rate_l
         end
 
-        # apply the transformation G(τ,τ) = exp(-Δτ⋅K[l]/2)⋅G̃(τ,τ)⋅exp(+Δτ⋅K[l]/2)
-        # if B[l] = exp(-Δτ⋅K[l]/2)⋅exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l]/2),
-        # otherwise nothing when B[l] = exp(-Δτ⋅V[l])⋅exp(-Δτ⋅K[l])
-        partially_wrap_greens_forward!(G, B_l, G′)
-
         # Periodically re-calculate the Green's function matrix for numerical stability.
-        logdetG, sgndetG, δG′, δθ′ = stabilize_equaltime_greens!(G, logdetG, sgndetG, fermion_greens_calculator, B, update_B̄=true)
+        logdetG, sgndetG, δG′, δθ′ = stabilize_equaltime_greens!(G, logdetG, sgndetG, fermion_greens_calculator, B, update_B̄ = true, partially_wrapped = true)
 
         # record the max errors
         δG = max(δG, δG′)
