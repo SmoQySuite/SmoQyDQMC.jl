@@ -499,3 +499,253 @@ end
     check_correlations(0)
     check_correlations(l_scaled)
 end
+
+@testsnippet CompositeCorrelationSetup begin
+
+    using LinearAlgebra
+
+    # Correlation types grouped by the kind of ID they use, together with two ID pairs to combine
+    # into a composite correlation. Bond correlations require bonds connecting distinct sites.
+    function composite_test_correlations(hopping_bond_ids; time_displaced)
+        orbital_correlations = [
+            "greens", "greens_up", "greens_dn",
+            "density", "density_upup", "density_dndn", "density_updn", "density_dnup",
+            "spin_x", "spin_z"
+        ]
+        if time_displaced
+            append!(orbital_correlations, ["greens_tautau", "greens_tautau_up", "greens_tautau_dn"])
+        end
+        groups = [
+            (orbital_correlations, [(1,2), (2,1)]),
+            (["pair"], [(1, hopping_bond_ids[1]), (hopping_bond_ids[2], 2)]),
+            (["bond", "bond_upup", "bond_dndn", "bond_updn", "bond_dnup"], [(hopping_bond_ids[1], hopping_bond_ids[2]), (hopping_bond_ids[2], hopping_bond_ids[1])]),
+            (["current", "current_upup", "current_dndn", "current_updn", "current_dnup"], [(1,2), (2,1)])
+        ]
+        return groups
+    end
+
+    # Initialize each standard correlation measurement for the two ID pairs, and a composite
+    # correlation measurement named "composite_<correlation>" that combines them.
+    function initialize_composite_test_measurements!(measurement_container, model_geometry, groups, coefficients, displacement_vecs; time_displaced)
+        kwargs = (measurement_container = measurement_container, model_geometry = model_geometry, time_displaced = time_displaced)
+        for (correlations, pairs) in groups
+            for correlation in correlations
+                initialize_correlation_measurements!(; kwargs..., correlation = correlation, pairs = pairs)
+                initialize_composite_correlation_measurement!(;
+                    kwargs..., name = "composite_" * correlation, correlation = correlation,
+                    id_pairs = pairs, coefficients = coefficients, displacement_vecs = displacement_vecs
+                )
+            end
+        end
+        return nothing
+    end
+
+    # S(q) = ∑ᵣ exp(-i⋅q⋅(r + d))⋅C(r), with q = 2π⋅k/L and lattice spacing 1
+    function structure_factor(C, d, L)
+        S = zeros(ComplexF64, L)
+        for k in 0:L-1
+            q = 2π * k / L
+            for r in 0:L-1
+                S[k+1] += exp(-im * q * (r + d[1])) * C[r+1]
+            end
+        end
+        return S
+    end
+
+    # exact Green's functions of non-interacting electrons, returned in the order
+    # (G(0,0), G(τ,τ), G(τ,0), G(0,τ)), where G(τ,0) = exp(-τ⋅h)⋅G and G(0,τ) = -(I - G)⋅exp(τ⋅h)
+    function time_displaced_greens(h, β, τ)
+        G = greens_function(h, β)
+        G_τ0 = exp(-τ * Hermitian(h)) * G
+        G_0τ = -(I - G) * exp(τ * Hermitian(h))
+        return G, G, G_τ0, G_0τ
+    end
+end
+
+@testitem "Equal-time composite correlations for every correlation type" setup=[TwoOrbitalChain, CompositeCorrelationSetup] begin
+
+    L = 4
+    model_geometry, tbm_up, tbp_up = two_orbital_chain(L = L, μ = 0.3, rng = Xoshiro(1))
+    model_geometry, tbm_dn, tbp_dn = two_orbital_chain(L = L, μ = -0.4, rng = Xoshiro(2))
+    β, Δτ = 2.0, 0.1
+    fpi_up = FermionPathIntegral(tight_binding_parameters = tbp_up, β = β, Δτ = Δτ)
+    fpi_dn = FermionPathIntegral(tight_binding_parameters = tbp_dn, β = β, Δτ = Δτ)
+
+    # initialize the standard and composite equal-time correlation measurements
+    coefficients = [1.0 + 0.5im, -0.7]
+    displacement_vecs = [[0.3], [-0.2]]
+    groups = composite_test_correlations(tbm_up.t_bond_ids, time_displaced = false)
+    measurement_container = initialize_measurement_container(model_geometry, β, Δτ)
+    initialize_composite_test_measurements!(measurement_container, model_geometry, groups, coefficients, displacement_vecs, time_displaced = false)
+
+    # make the equal-time measurements
+    (; equaltime_correlations, equaltime_composite_correlations, a, pfft!) = measurement_container
+    tmp = selectdim(a, ndims(a), 1)
+    Gup = greens_function(single_particle_hamiltonian(tbp_up), β)
+    Gdn = greens_function(single_particle_hamiltonian(tbp_dn), β)
+    sgn = one(ComplexF64)
+    Gs = (Gup, Gup, Gup, Gup - I, Gdn, Gdn, Gdn, Gdn - I)
+    SmoQyDQMC.make_equaltime_measurements!(equaltime_correlations, sgn, Gs..., model_geometry, tbp_up, tbp_dn, fpi_up, fpi_dn)
+    SmoQyDQMC.make_equaltime_composite_measurements!(equaltime_composite_correlations, sgn, Gs..., model_geometry, tbp_up, tbp_dn, fpi_up, fpi_dn, tmp, pfft!)
+
+    # each composite correlation is the linear combination of the standard correlations
+    for (correlations, pairs) in groups
+        for correlation in correlations
+            C1 = equaltime_correlations[correlation].correlations[1]
+            C2 = equaltime_correlations[correlation].correlations[2]
+            composite = equaltime_composite_correlations["composite_" * correlation]
+            expected_correlation = coefficients[1] * C1 + coefficients[2] * C2
+            expected_structure_factor = coefficients[1] * structure_factor(C1, displacement_vecs[1], L) +
+                                        coefficients[2] * structure_factor(C2, displacement_vecs[2], L)
+            @test composite.correlations ≈ expected_correlation
+            @test composite.structure_factors ≈ expected_structure_factor
+        end
+    end
+end
+
+@testitem "Time-displaced composite correlations for every correlation type" setup=[TwoOrbitalChain, CompositeCorrelationSetup] begin
+
+    L = 4
+    model_geometry, tbm_up, tbp_up = two_orbital_chain(L = L, μ = 0.3, rng = Xoshiro(1))
+    model_geometry, tbm_dn, tbp_dn = two_orbital_chain(L = L, μ = -0.4, rng = Xoshiro(2))
+    β, Δτ = 2.0, 0.1
+    h_up = single_particle_hamiltonian(tbp_up)
+    h_dn = single_particle_hamiltonian(tbp_dn)
+    fpi_up = FermionPathIntegral(tight_binding_parameters = tbp_up, β = β, Δτ = Δτ)
+    fpi_dn = FermionPathIntegral(tight_binding_parameters = tbp_dn, β = β, Δτ = Δτ)
+
+    # initialize the standard and composite time-displaced correlation measurements
+    coefficients = [1.0 + 0.5im, -0.7]
+    displacement_vecs = [[0.3], [-0.2]]
+    groups = composite_test_correlations(tbm_up.t_bond_ids, time_displaced = true)
+    measurement_container = initialize_measurement_container(model_geometry, β, Δτ)
+    initialize_composite_test_measurements!(measurement_container, model_geometry, groups, coefficients, displacement_vecs, time_displaced = true)
+    (; time_displaced_correlations, time_displaced_composite_correlations, a, pfft!) = measurement_container
+    tmp = selectdim(a, ndims(a), 1)
+
+    # make the time-displaced measurements at τ = l⋅Δτ
+    function measure!(l)
+        τ = l * Δτ
+        Gs_up = time_displaced_greens(h_up, β, τ)
+        Gs_dn = time_displaced_greens(h_dn, β, τ)
+        sgn = one(ComplexF64)
+        args = (Gs_up..., Gs_dn..., model_geometry, tbp_up, tbp_dn, fpi_up, fpi_dn)
+        SmoQyDQMC.make_time_displaced_measurements!(time_displaced_correlations, l, sgn, args...)
+        SmoQyDQMC.make_time_displaced_composite_measurements!(time_displaced_composite_correlations, l, sgn, args..., tmp, pfft!)
+        return nothing
+    end
+
+    # each composite correlation is the linear combination of the standard correlations
+    function check_composites(l)
+        for (correlations, pairs) in groups
+            for correlation in correlations
+                C1 = time_displaced_correlations[correlation].correlations[1][:, l+1]
+                C2 = time_displaced_correlations[correlation].correlations[2][:, l+1]
+                composite = time_displaced_composite_correlations["composite_" * correlation]
+                expected_correlation = coefficients[1] * C1 + coefficients[2] * C2
+                expected_structure_factor = coefficients[1] * structure_factor(C1, displacement_vecs[1], L) +
+                                            coefficients[2] * structure_factor(C2, displacement_vecs[2], L)
+                @test composite.correlations[:, l+1] ≈ expected_correlation
+                @test composite.structure_factors[:, l+1] ≈ expected_structure_factor
+            end
+        end
+        return nothing
+    end
+
+    for l in (0, 3)
+        measure!(l)
+        check_composites(l)
+    end
+end
+
+@testitem "Phonon Green's functions agree with direct sums" setup=[CompositeCorrelationSetup] begin
+
+    import SmoQyDQMC.LatticeUtilities as lu
+    using Random
+
+    # a periodic chain with one orbital and two phonon modes per unit cell, with random phonon fields
+    L = 4
+    β, Δτ = 1.0, 0.1
+    unit_cell = lu.UnitCell(lattice_vecs = [[1.0]], basis_vecs = [[0.0]])
+    lattice = lu.Lattice(L = [L], periodic = [true])
+    model_geometry = ModelGeometry(unit_cell, lattice)
+    bond = lu.Bond(orbitals = (1,1), displacement = [1])
+    tbm = TightBindingModel(model_geometry = model_geometry, μ = 0.2, ϵ_mean = [0.1], t_bonds = [bond], t_mean = [1.0])
+    tbp = TightBindingParameters(tight_binding_model = tbm, model_geometry = model_geometry, rng = Xoshiro(1))
+    epm = ElectronPhononModel(model_geometry = model_geometry, tight_binding_model = tbm)
+    add_phonon_mode!(electron_phonon_model = epm, phonon_mode = PhononMode(basis_vec = [0.0], Ω_mean = 1.0))
+    add_phonon_mode!(electron_phonon_model = epm, phonon_mode = PhononMode(basis_vec = [0.0], Ω_mean = 0.8))
+    epp = ElectronPhononParameters(
+        β = β, Δτ = Δτ, model_geometry = model_geometry, tight_binding_parameters = tbp,
+        electron_phonon_model = epm, rng = Xoshiro(2)
+    )
+    epp.x .= randn(Xoshiro(3), size(epp.x))
+    Lτ = size(epp.x, 2)
+
+    # Direct sum for the phonon Green's function with ID pair (ν, η):
+    # C[r+1, l+1] = 1/(L⋅Lτ)⋅∑ᵢ ∑ₗ′ x_η(i+r, l′+l)⋅x_ν(i, l′),
+    # where phonon mode m in unit cell i has index L⋅(m-1) + i.
+    x(mode, cell, l) = epp.x[L * (mode - 1) + mod1(cell, L), mod1(l, Lτ)]
+    function direct_phonon_greens(ν, η)
+        C = zeros(ComplexF64, L, Lτ + 1)
+        for r in 0:L-1
+            for l in 0:Lτ
+                for i in 1:L
+                    for l′ in 1:Lτ
+                        C[r+1, l+1] += x(η, i + r, l′ + l) * x(ν, i, l′)
+                    end
+                end
+            end
+        end
+        return C / (L * Lτ)
+    end
+
+    # standard and composite phonon Green's functions, using separate measurement containers for the
+    # equal-time and time-displaced measurements, as a correlation type can only be initialized once
+    pairs = [(1,1), (1,2), (2,1), (2,2)]
+    coefficients = [1.0 + 0.5im, -0.7]
+    displacement_vecs = [[0.3], [-0.2]]
+    function phonon_greens_container(time_displaced)
+        measurement_container = initialize_measurement_container(model_geometry, β, Δτ)
+        kwargs = (measurement_container = measurement_container, model_geometry = model_geometry, time_displaced = time_displaced)
+        initialize_correlation_measurements!(; kwargs..., correlation = "phonon_greens", pairs = pairs)
+        initialize_composite_correlation_measurement!(;
+            kwargs..., name = "composite", correlation = "phonon_greens",
+            id_pairs = [(1,2), (2,1)], coefficients = coefficients, displacement_vecs = displacement_vecs
+        )
+        return measurement_container
+    end
+    sgn = 1.0
+    equaltime_container = phonon_greens_container(false)
+    (; a, a′, a″, pfft!) = equaltime_container
+    equaltime = equaltime_container.equaltime_correlations["phonon_greens"]
+    equaltime_composite = equaltime_container.equaltime_composite_correlations["composite"]
+    SmoQyDQMC.measure_equaltime_phonon_greens!(equaltime, epp, model_geometry, sgn, a, a′, a″)
+    SmoQyDQMC.measure_equaltime_composite_phonon_greens!(equaltime_composite, epp, model_geometry, sgn, a, a′, a″, pfft!)
+    time_displaced_container = phonon_greens_container(true)
+    (; a, a′, a″, pfft!) = time_displaced_container
+    time_displaced = time_displaced_container.time_displaced_correlations["phonon_greens"]
+    time_displaced_composite = time_displaced_container.time_displaced_composite_correlations["composite"]
+    SmoQyDQMC.measure_time_displaced_phonon_greens!(time_displaced, epp, model_geometry, sgn, a, a′, a″)
+    SmoQyDQMC.measure_time_displaced_composite_phonon_greens!(time_displaced_composite, epp, model_geometry, sgn, a, a′, a″, pfft!)
+
+    # standard phonon Green's functions, where the equal-time one is the τ = 0 slice
+    for (ν, η) in pairs
+        expected = direct_phonon_greens(ν, η)
+        @test equaltime.correlations[findfirst(==((ν, η)), equaltime.id_pairs)] ≈ expected[:, 1]
+        @test time_displaced.correlations[findfirst(==((ν, η)), time_displaced.id_pairs)] ≈ expected
+    end
+
+    # composite phonon Green's functions and their structure factors
+    C12 = direct_phonon_greens(1, 2)
+    C21 = direct_phonon_greens(2, 1)
+    c1, c2 = coefficients
+    d1, d2 = displacement_vecs
+    @test equaltime_composite.correlations ≈ c1 * C12[:, 1] + c2 * C21[:, 1]
+    @test equaltime_composite.structure_factors ≈ c1 * structure_factor(C12[:, 1], d1, L) + c2 * structure_factor(C21[:, 1], d2, L)
+    @test time_displaced_composite.correlations ≈ c1 * C12 + c2 * C21
+    for l in 0:Lτ
+        expected_structure_factor = c1 * structure_factor(C12[:, l+1], d1, L) + c2 * structure_factor(C21[:, l+1], d2, L)
+        @test time_displaced_composite.structure_factors[:, l+1] ≈ expected_structure_factor
+    end
+end

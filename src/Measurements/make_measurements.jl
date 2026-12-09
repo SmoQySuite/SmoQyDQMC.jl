@@ -233,11 +233,11 @@ function make_measurements!(
             end
         end
 
-        # iterate over composite equal-time correlations
+        # iterate over composite time-displaced correlations
         for name in keys(time_displaced_composite_correlations)
             # check if composite phonon green's function measurement
             if time_displaced_composite_correlations[name].correlation == "phonon_greens"
-                # measure equal-time composite phonon green's function
+                # measure time-displaced composite phonon green's function
                 measure_time_displaced_composite_phonon_greens!(
                     time_displaced_composite_correlations[name], elph_params, model_geometry, sgn, a, a′, a″, pfft!
                 )
@@ -447,11 +447,11 @@ function make_measurements!(
             end
         end
 
-        # iterate over composite equal-time correlations
+        # iterate over composite time-displaced correlations
         for name in keys(time_displaced_composite_correlations)
             # check if composite phonon green's function measurement
             if time_displaced_composite_correlations[name].correlation == "phonon_greens"
-                # measure equal-time composite phonon green's function
+                # measure time-displaced composite phonon green's function
                 measure_time_displaced_composite_phonon_greens!(
                     time_displaced_composite_correlations[name], elph_params, model_geometry, sgn, a, a′, a″, pfft!
                 )
@@ -1435,7 +1435,7 @@ function make_equaltime_composite_measurements!(
             (; bond_ids, hopping_slices) = tight_binding_parameters_up
             tup = fermion_path_integral_up.t
 
-            for i in eachindex(ids)
+            for i in eachindex(id_pairs)
                 fill!(tmp, 0)
                 coef = coefficients[i]
                 id_pair = id_pairs[i]
@@ -1468,7 +1468,7 @@ function make_equaltime_composite_measurements!(
             (; bond_ids, hopping_slices) = tight_binding_parameters_dn
             tdn = fermion_path_integral_dn.t
 
-            for i in eachindex(ids)
+            for i in eachindex(id_pairs)
                 fill!(tmp, 0)
                 coef = coefficients[i]
                 id_pair = id_pairs[i]
@@ -1502,7 +1502,7 @@ function make_equaltime_composite_measurements!(
             tup = fermion_path_integral_up.t
             tdn = fermion_path_integral_dn.t
 
-            for i in eachindex(ids)
+            for i in eachindex(id_pairs)
                 fill!(tmp, 0)
                 coef = coefficients[i]
                 id_pair = id_pairs[i]
@@ -2029,6 +2029,7 @@ function make_time_displaced_composite_measurements!(
             for i in eachindex(id_pairs)
                 fill!(tmp, 0)
                 coef = coefficients[i]
+                id_pair = id_pairs[i]
                 greens!(tmp, id_pair[2], id_pair[1], unit_cell, lattice, Gup_ττ, coef*sgn/2)
                 greens!(tmp, id_pair[2], id_pair[1], unit_cell, lattice, Gdn_ττ, coef*sgn/2)
                 @. correlation_array += tmp
@@ -2053,6 +2054,7 @@ function make_time_displaced_composite_measurements!(
             for i in eachindex(id_pairs)
                 fill!(tmp, 0)
                 coef = coefficients[i]
+                id_pair = id_pairs[i]
                 greens!(tmp, id_pair[2], id_pair[1], unit_cell, lattice, Gdn_ττ, coef*sgn)
                 @. correlation_array += tmp
                 fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
@@ -2076,13 +2078,13 @@ function make_time_displaced_composite_measurements!(
 
         elseif correlation == "density_dndn"
 
-            for i in eachindex(ids)
+            for i in eachindex(id_pairs)
                 fill!(tmp, 0)
                 coef = coefficients[i]
                 id_pair = id_pairs[i]
                 density_correlation!(
                     tmp, id_pair[2], id_pair[1], unit_cell, lattice,
-                    Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, +1, +1, coef*sgn
+                    Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, -1, -1, coef*sgn
                 )
                 @. correlation_array += tmp
                 fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
@@ -2462,7 +2464,6 @@ function measure_equaltime_phonon_greens!(
     L = lattice.L
 
     # number of phonons per unit cell
-    phonon_parameters = electron_phonon_parameters.phonon_parameters::PhononParameters{E}
     nphonon = phonon_parameters.nphonon::Int
 
     # reshape phonon field matrix into multi-dimensional array
@@ -2518,18 +2519,11 @@ function measure_equaltime_composite_phonon_greens!(
     # size of system in unit cells
     L = lattice.L
 
-    # number of unit cells
-    N_unitcells = prod(L)
-
     # number of phonons per unit cell
-    phonon_parameters = electron_phonon_parameters.phonon_parameters::PhononParameters{E}
     nphonon = phonon_parameters.nphonon::Int
 
     # reshape phonon field matrix into multi-dimensional array
     x′ = reshape(x, (L..., nphonon, Lτ))
-
-    # initialize vector to represent difference between phonon basis vectors
-    r = zeros(T, D)
 
     # iterate over all pairs of phonon modes
     for i in eachindex(id_pairs)
@@ -2581,7 +2575,6 @@ function measure_time_displaced_phonon_greens!(
     L = lattice.L
 
     # number of phonons per unit cell
-    phonon_parameters = electron_phonon_parameters.phonon_parameters::PhononParameters{E}
     nphonon = phonon_parameters.nphonon::Int
 
     # reshape phonon field matrix into multi-dimensional array
@@ -2639,18 +2632,11 @@ function measure_time_displaced_composite_phonon_greens!(
     # size of system in unit cells
     L = lattice.L
 
-    # number of unit cells
-    N_unitcells = prod(L)
-
     # number of phonons per unit cell
-    phonon_parameters = electron_phonon_parameters.phonon_parameters::PhononParameters{E}
     nphonon = phonon_parameters.nphonon::Int
 
     # reshape phonon field matrix into multi-dimensional array
     x′ = reshape(x, (L..., nphonon, Lτ))
-
-    # initialize vector to represent difference between phonon basis vectors
-    r = zeros(T, D)
 
     # iterate over all pairs of phonon modes
     for i in eachindex(id_pairs)
