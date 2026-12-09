@@ -13,8 +13,12 @@
         bin::Int = measurement ÷ bin_size
     ) where {D, E<:AbstractFloat, N}
 
-Write the measurements contained in `measurement_container` to file if `update % bin_size == 0`.
-Measurements are written to file in a binary format using the [`JLD2.jl`](https://github.com/JuliaIO/JLD2.jl.git) package.
+Write the measurements contained in `measurement_container` to file if `measurement % bin_size == 0`,
+where `measurement` is the number of measurements made so far, starting from one.
+Measurements are written to an HDF5 bin file using the [`HDF5.jl`](https://github.com/JuliaIO/HDF5.jl.git) package.
+If `simulation_info.write_bins_concurrent = true` the bin file is written to the `bins/pID-<pID>/` subdirectory
+of the data folder, and otherwise the bin file is held in memory.
+In either case the bin files are later combined into a single HDF5 file by [`merge_bins`](@ref).
 
 This function also does a few other things:
 1. Normalizes all the measurements by the `bin_size` i.e. the number of measurements that were accumulated into the measurement container.
@@ -37,6 +41,11 @@ function write_measurements!(;
     if !iszero(update) && iszero(measurement)
         measurement = update
         bin = !iszero(bin) ? bin : measurement ÷ bin_size
+    end
+
+    # the measurement number counts the measurements made so far, starting from one
+    if measurement < 1
+        throw(ArgumentError("The `measurement` keyword argument must be a positive integer counting the measurements made so far, but got measurement = $measurement."))
     end
 
     # check if bin file needs to be written
@@ -74,19 +83,18 @@ function write_measurements!(;
             file = h5open(filename, "w"; driver=Drivers.Core(; backing_store=false))
         end
 
-        # if first bin record system info
-        if isone(bin)
-            # Length of imaginary time axis
-            Lτ = measurement_container.Lτ
-            # record inverse temperature
-            attributes(file)["BETA"] = Lτ * Δτ
-            # record the imaginary-time discretization
-            attributes(file)["DELTA_TAU"] = Δτ
-            # record the length of the imaginary-time axis
-            attributes(file)["L_TAU"] = Lτ
-            # record total number of orbitals in lattice
-            attributes(file)["N_ORBITALS"] = nsites(unit_cell, lattice)
-        end
+        # record system info in every bin file, so that merging the bin files
+        # does not depend on which bin file comes first
+        # length of imaginary time axis
+        Lτ = measurement_container.Lτ
+        # record inverse temperature
+        attributes(file)["BETA"] = Lτ * Δτ
+        # record the imaginary-time discretization
+        attributes(file)["DELTA_TAU"] = Δτ
+        # record the length of the imaginary-time axis
+        attributes(file)["L_TAU"] = Lτ
+        # record total number of orbitals in lattice
+        attributes(file)["N_ORBITALS"] = nsites(unit_cell, lattice)
 
         # write global measurements to group
         Global = create_group(file, "GLOBAL")

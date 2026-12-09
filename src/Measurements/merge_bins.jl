@@ -28,6 +28,11 @@ function merge_bins(
         # count the number of bins
         N_bins = length(bin_files)
 
+        # there must be at least one bin to merge
+        if iszero(N_bins)
+            throw(ArgumentError("There are no bins to merge; `write_measurements!` has not written any bins for pID = $pID."))
+        end
+
         # open new HDF5 file to contain all the binned data
         h5open(filename, "w") do fout
             # Record the process ID
