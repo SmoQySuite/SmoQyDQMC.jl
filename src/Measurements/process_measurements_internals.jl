@@ -119,7 +119,7 @@ function _process_measurements(
         binned_vals = vcat((rebin(read(H5BinFiles[n]["GLOBAL"][key]),n_bins) for n in 1:N_pIDs)...)
         binned_vals = rebin(binned_vals , N_bins)
         # if a global measurement does not require reweighting
-        if startswith(key,"sgn") || startswith(key,"log") || startswith(key,"action") || startswith(key,"chemical_potential")
+        if !_is_reweighted_global_measurement(key)
             average = mean(binned_vals)
             stdev = stdm(binned_vals, average) / sqrt(N_bins)
         # if a global measurement requires reweighting

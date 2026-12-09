@@ -109,11 +109,7 @@ function process_measurements(
 
 
     # determine relevant pIDs
-    num_pIDs = MPI.Comm_size(comm)
-    pIDs = isempty(pIDs) ? collect(0:num_pIDs-1) : pIDs
-    if length(pIDs) != num_pIDs
-        throw(ArgumentError("The number of pIDs ($(length(pIDs))) must equal the number of MPI processes ($num_pIDs)."))
-    end
+    pIDs = _mpi_pIDs(comm, pIDs)
     pID = pIDs[MPI.Comm_rank(comm) + 1]
 
     # construct filename for stats HDF5 file
@@ -269,21 +265,8 @@ function process_measurements(;
     # determine relevant process IDs
     pIDs = isa(pIDs, Int) ? [pIDs,] : pIDs
     if isempty(pIDs)
-        # read the pIDs from the names of the merged bin files bins_pID-<pID>.h5
-        bin_dir = joinpath(datafolder,"bins")
-        pIDs = Int[]
-        for file in readdir(bin_dir)
-            m = match(r"^bins_pID-(\d+)\.h5$", file)
-            if !isnothing(m)
-                push!(pIDs, parse(Int, m.captures[1]))
-            end
-        end
-        sort!(pIDs)
-        if isempty(pIDs)
-            throw(ArgumentError("No merged bin files bins_pID-<pID>.h5 were found in $bin_dir."))
-        end
+        pIDs = _merged_bin_pIDs(datafolder)
     end
-    num_pIDs = length(pIDs)
 
     # construct filename for stats HDF5 file
     if isone(length(pIDs))
@@ -381,4 +364,59 @@ function process_measurements(;
     end
 
     return h5filename
+end
+
+
+# Return the sorted process IDs of the merged bin files bins_pID-<pID>.h5 in the data folder.
+function _merged_bin_pIDs(datafolder::String)
+
+    bin_dir = joinpath(datafolder, "bins")
+    pIDs = Int[]
+    for file in readdir(bin_dir)
+        m = match(r"^bins_pID-(\d+)\.h5$", file)
+        if !isnothing(m)
+            push!(pIDs, parse(Int, m.captures[1]))
+        end
+    end
+    sort!(pIDs)
+    if isempty(pIDs)
+        throw(ArgumentError("No merged bin files bins_pID-<pID>.h5 were found in $bin_dir."))
+    end
+
+    return pIDs
+end
+
+# Return the process IDs to use when there is one MPI process per pID, where by default
+# MPI process with rank r uses pID r. If pIDs are passed, there must be one per MPI process.
+function _mpi_pIDs(comm::MPI.Comm, pIDs::Vector{Int})
+
+    num_pIDs = MPI.Comm_size(comm)
+    pIDs = isempty(pIDs) ? collect(0:num_pIDs-1) : pIDs
+    if length(pIDs) != num_pIDs
+        throw(ArgumentError("The number of pIDs ($(length(pIDs))) must equal the number of MPI processes ($num_pIDs)."))
+    end
+
+    return pIDs
+end
+
+# Check that `n_data_bins` data bins can be rebinned into `num_bins` bins.
+function _check_num_bins(n_data_bins::Int, num_bins::Int)
+
+    if num_bins < 1 || !iszero(n_data_bins % num_bins)
+        throw(ArgumentError("The number of bins num_bins = $num_bins must be a positive factor of the number of data bins per pID ($n_data_bins)."))
+    end
+
+    return nothing
+end
+
+# Return the index of `id_pair` among the ID pairs recorded for a standard correlation measurement.
+function _id_pair_index(CorrelationGroup::HDF5.Group, id_pair::NTuple{2,Int})
+
+    all_id_pairs = map(p -> tuple(p...), read_attribute(CorrelationGroup, "ID_PAIRS"))
+    index = findfirst(p -> p == id_pair, all_id_pairs)
+    if isnothing(index)
+        throw(ArgumentError("The ID pair $id_pair was not measured for the correlation $(basename(HDF5.name(CorrelationGroup))); the measured ID pairs are $all_id_pairs."))
+    end
+
+    return index
 end

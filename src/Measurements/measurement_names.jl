@@ -176,3 +176,14 @@ const GLOBAL_MEASUREMENTS = (
     "double_occ",
     "Nsqrd"
 )
+
+# Whether the binned values of a global measurement are weighted by the sign, so that the sign
+# must be divided out when calculating statistics. The sign itself, the log-determinants,
+# the signs of the determinants and the actions are recorded without weighting by the sign.
+function _is_reweighted_global_measurement(name::String)
+
+    not_reweighted = startswith(name, "sgn") || startswith(name, "log") ||
+                     startswith(name, "action") || startswith(name, "chemical_potential")
+
+    return !not_reweighted
+end

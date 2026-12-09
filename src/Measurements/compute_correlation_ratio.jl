@@ -27,7 +27,7 @@
     ) where {D, T<:Number}
 
 Compute the correlation ratio at the ``\mathbf{q}``-point using a linear combination of standard correlation function measurements.
-The linear combination of correlation functions used is defined by `id_pairs` and `coefs`.
+The linear combination of correlation functions used is defined by `id_pairs` and `id_pair_coefficients`.
 If `type` is `"equal-time"` or `"time-displaced"` then the equal-time correlation ratio is calculated.
 If `type` is "integrated" then the integrated correlation ratio is calculated.
 """
@@ -45,11 +45,8 @@ function compute_correlation_ratio(
     pIDs::Vector{Int} = Int[],
 ) where {D, T<:Number}
 
-    # number of MPI processes
-    N_mpi = MPI.Comm_size(comm)
-
     # determine relevant pIDs
-    pIDs = isempty(pIDs) ? collect(0:N_mpi-1) : pIDs
+    pIDs = _mpi_pIDs(comm, pIDs)
     pID = pIDs[MPI.Comm_rank(comm) + 1]
 
     # load the relevant data
@@ -102,7 +99,7 @@ function compute_correlation_ratio(;
     # determine relevant process IDs
     pIDs = isa(pIDs, Int) ? [pIDs,] : pIDs
     if isempty(pIDs)
-        pIDs = collect( 0 : length(readdir(joinpath(datafolder,"bins")))-1 )
+        pIDs = _merged_bin_pIDs(datafolder)
     end
 
     # load the relevant data
@@ -138,10 +135,12 @@ function _load_structure_factor_data(
     pID::Int
 ) where {D, T<:Number}
 
-    @assert(
-        in(correlation, keys(CORRELATION_FUNCTIONS)),
-        "$correlation is not a defined STANDARD correlation function."
-    )
+    if !in(correlation, keys(CORRELATION_FUNCTIONS))
+        throw(ArgumentError("\"$correlation\" is not a standard correlation function; refer to `CORRELATION_FUNCTIONS`."))
+    end
+    if length(id_pairs) != length(id_pair_coefficients)
+        throw(ArgumentError("The number of ID pairs ($(length(id_pairs))) and coefficients ($(length(id_pair_coefficients))) do not match."))
+    end
 
     # construct filename for HDF5 file containing binned data
     filename = joinpath(datafolder, "bins", @sprintf("bins_pID-%d.h5", pID))
@@ -157,7 +156,7 @@ function _load_structure_factor_data(
 
     # set number of bins if necessary
     num_bins = iszero(num_bins) ? length(sgn) : num_bins
-    @assert length(sgn) % num_bins == 0
+    _check_num_bins(length(sgn), num_bins)
 
     # initialize vectors to contain structure factors
     Sq_bins = zeros(eltype(sgn), num_bins)
@@ -172,9 +171,6 @@ function _load_structure_factor_data(
     # get dataset containing momentum data
     Momentum = Correlation["MOMENTUM"]
 
-    # load all ID pairs
-    all_id_pairs = map(p -> tuple(p...), read_attribute(Correlation, "ID_PAIRS"))
-
     # iterate over ID pairs
     for i in eachindex(id_pairs)
 
@@ -185,7 +181,7 @@ function _load_structure_factor_data(
         coef = id_pair_coefficients[i]
 
         # get the dataset index associated with ID pair
-        indx = findfirst(p -> p == id_pair, all_id_pairs)
+        indx = _id_pair_index(Correlation, id_pair)
 
         # if time-displaced correlation measurement
         if Type == "TIME-DISPLACED"
@@ -220,6 +216,9 @@ function _load_structure_factor_data(
             end
         end
     end
+
+    # close HDF5 file
+    close(H5File)
 
     return Sq_bins, Sqpdq_bins
 end
@@ -264,11 +263,8 @@ function compute_composite_correlation_ratio(
     pIDs::Vector{Int} = Int[]
 ) where {D}
 
-    # number of MPI processes
-    N_mpi = MPI.Comm_size(comm)
-
     # determine relevant pIDs
-    pIDs = isempty(pIDs) ? collect(0:N_mpi-1) : pIDs
+    pIDs = _mpi_pIDs(comm, pIDs)
     pID = pIDs[MPI.Comm_rank(comm) + 1]
 
     # load the relevant data
@@ -319,7 +315,7 @@ function compute_composite_correlation_ratio(;
     # determine relevant process IDs
     pIDs = isa(pIDs, Int) ? [pIDs,] : pIDs
     if isempty(pIDs)
-        pIDs = collect( 0 : length(readdir(joinpath(datafolder,"bins")))-1 )
+        pIDs = _merged_bin_pIDs(datafolder)
     end
 
     # load the relevant data
@@ -366,7 +362,7 @@ function _load_composite_structure_factor_data(
 
     # set number of bins if necessary
     num_bins = iszero(num_bins) ? length(sgn) : num_bins
-    @assert length(sgn) % num_bins == 0
+    _check_num_bins(length(sgn), num_bins)
 
     # initialize vectors to contain structure factors
     Sq_bins = zeros(eltype(sgn), num_bins)

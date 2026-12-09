@@ -160,7 +160,7 @@ function _process_measurements(
             # concatenate all the data together
             binned_vals = vcat(binned_vals...)
             # if a global measurement does not require re-weighting
-            if startswith(key,"sgn") || startswith(key,"log") || startswith(key,"action") || startswith(key,"chemical_potential")
+            if !_is_reweighted_global_measurement(key)
                 avg = mean(binned_vals)
                 stdev = stdm(binned_vals, avg) / sqrt(N_bins)
             # if a global measurement requires re-weighting
