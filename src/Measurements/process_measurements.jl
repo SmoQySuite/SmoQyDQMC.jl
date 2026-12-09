@@ -38,8 +38,9 @@ Below I group them together into related categories and define their meanings.
    If `nothing` then set equal to the number of data bins written to file during the simulation.
    Must be a factor of the number of bins written to file per walker during the DQMC simulation.
 - `pIDs::Union{Int,Vector{Int}} = Int[]`: Specifies for which process IDs to calculate average statistics.
-   If `pIDs = Int[]`, the calculate for all process IDs.
-   If `comm::MPI.Comm` is passed as first function argument then `pIDs` must be of type `Vector{Int}` and not `Int`.
+   If `pIDs = Int[]`, then calculate for all process IDs with a merged bin file `bins/bins_pID-<pID>.h5` in `datafolder`.
+   If `comm::MPI.Comm` is passed as first function argument then `pIDs` must be of type `Vector{Int}` and not `Int`,
+   and if it is not empty its length must equal the number of MPI processes.
 - `filename_prefix::String = "stats"`: Start of filename for HDF5 containing final statistics.
    HDF5 files containing statistics for a single process ID will end with `pID-$(pID).h5`.
 - `rm_binned_data::Bool = false`: Whether to delete the binned data after final statistics are computed.
@@ -48,15 +49,15 @@ Below I group them together into related categories and define their meanings.
 
 - `export_to_csv::Bool = true`: Whether to export the final statistics to CSV file.
 - `scientific_notation::Bool = false`: Whether to use scientific notation when exporting statistics to CSV file.
-- `decimals::Int = 9`: How many decimal places to include when exporting statistics to CSV files.
+- `decimals::Int = 7`: How many decimal places to include when exporting statistics to CSV files.
 - `delimiter::String = " "`: Delimiter used when writing CSV files.
 
 ## Keyword Acting as Boolean Flags Indicating Which Statistics to Compute
 
-- `process_global_measurements::Bool = true`: Whether to calculate the statistics for global measurements.
+- `process_global_measurements::Bool = true`: Whether to calculate the statistics for global measurements, including the compressibility.
 - `process_local_measurements::Bool = true`: Whether to calculate the statistics for local measurements.
 - `process_all_equal_time_measurements::Bool = true`: Whether to calculate statistics for all equal-time correlation measurements.
-- `process_all_time_displaced_measurements::Bool = false`: Whether to calculate statistics for all time-displaced correlation measurements.
+- `process_all_time_displaced_measurements::Bool = true`: Whether to calculate statistics for all time-displaced correlation measurements.
 - `process_all_integrated_measurements::Bool = true`: Whether to calculate statistics for all integrated correlation measurements.
 
 ## Keyword Specifying Specific Correlation Statistics to Compute
@@ -65,9 +66,9 @@ If `process_all_equal_time_measurements = false`, then the keyword arguments bel
 which specific equal-time correlation measurements to calculate statistics for.
 
 - `standard_equal_time::Vector{String} = String[]`
-- `composite_integrated::Vector{String} = String[]`
+- `composite_equal_time::Vector{String} = String[]`
 
-If `process_all_time_displaced_measurements = true`, then the keyword arguments below can be used to specify
+If `process_all_time_displaced_measurements = false`, then the keyword arguments below can be used to specify
 which specific time-displaced correlation measurements to calculate statistics for.
 
 - `standard_time_displaced::Vector{String} = String[]`
@@ -110,6 +111,9 @@ function process_measurements(
     # determine relevant pIDs
     num_pIDs = MPI.Comm_size(comm)
     pIDs = isempty(pIDs) ? collect(0:num_pIDs-1) : pIDs
+    if length(pIDs) != num_pIDs
+        throw(ArgumentError("The number of pIDs ($(length(pIDs))) must equal the number of MPI processes ($num_pIDs)."))
+    end
     pID = pIDs[MPI.Comm_rank(comm) + 1]
 
     # construct filename for stats HDF5 file
@@ -118,6 +122,9 @@ function process_measurements(
     else
         filename = @sprintf "%s.h5" filename_prefix
     end
+
+    # path to the HDF5 stats file, which is returned on every process
+    h5filename = joinpath(datafolder, filename)
 
     # synchronize all processes
     MPI.Barrier(comm)
@@ -262,9 +269,19 @@ function process_measurements(;
     # determine relevant process IDs
     pIDs = isa(pIDs, Int) ? [pIDs,] : pIDs
     if isempty(pIDs)
+        # read the pIDs from the names of the merged bin files bins_pID-<pID>.h5
         bin_dir = joinpath(datafolder,"bins")
-        h5_bin_files = filter(f -> startswith(f, "bins_pID-") && endswith(f, ".h5"), readdir(bin_dir))
-        pIDs = collect( 0 : length(h5_bin_files) - 1 )
+        pIDs = Int[]
+        for file in readdir(bin_dir)
+            m = match(r"^bins_pID-(\d+)\.h5$", file)
+            if !isnothing(m)
+                push!(pIDs, parse(Int, m.captures[1]))
+            end
+        end
+        sort!(pIDs)
+        if isempty(pIDs)
+            throw(ArgumentError("No merged bin files bins_pID-<pID>.h5 were found in $bin_dir."))
+        end
     end
     num_pIDs = length(pIDs)
 

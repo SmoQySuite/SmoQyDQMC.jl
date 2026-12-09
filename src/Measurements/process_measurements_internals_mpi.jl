@@ -20,7 +20,9 @@ function _process_measurements(
 )
 
     # make sure number of pIDs matches number of MPI processes
-    @assert length(pIDs) == MPI.Comm_size(comm)
+    if length(pIDs) != MPI.Comm_size(comm)
+        throw(ArgumentError("The number of pIDs ($(length(pIDs))) must equal the number of MPI processes ($(MPI.Comm_size(comm)))."))
+    end
 
     # number of pID processes
     N_pIDs = length(pIDs)
@@ -34,25 +36,39 @@ function _process_measurements(
     # get the process ID
     pID = pIDs[rank+1]
 
-    # open output HDF5 stats file if root process
-    h5_stats_filename = joinpath(folder, filename)
-    H5StatsFile = isroot ? h5open(h5_stats_filename, "w") : nothing
-
     # directory containing binned data
     bin_folder = joinpath(folder, "bins")
 
-    # open bin File
+    # bin file for the current process
     h5_bin_filename = joinpath(bin_folder, "bins_pID-$(pID).h5")
-    H5BinFile = h5open(h5_bin_filename, "r")
 
-    # get the number of bins per pID
-    n_data_bins = read_attribute(H5BinFile, "N_BINS")
-    n_bins = isnothing(n_bins) ? n_data_bins : n_bins
-    @assert (n_data_bins % n_bins) == 0
-    @assert N_pIDs * n_bins > 1 "The total number of data bins is one or smaller, and therefore measurement errors cannot be estimated."
+    # get the number of bins per pID, using the number of data bins on the root process by default
+    n_data_bins = h5open(file -> read_attribute(file, "N_BINS"), h5_bin_filename)
+    n_bins = isnothing(n_bins) ? MPI.bcast(n_data_bins, 0, comm) : n_bins
+
+    # Check that the binned data for each pID can be rebinned into n_bins bins. Every process learns
+    # whether all the checks passed, so that they all throw the same error instead of some
+    # processes waiting forever on processes that have thrown an error.
+    valid_n_bins = (n_bins >= 1) && iszero(n_data_bins % n_bins)
+    if !MPI.Allreduce(valid_n_bins, &, comm)
+        throw(ArgumentError("The number of bins n_bins = $n_bins must be a positive factor of the number of data bins written for every pID."))
+    end
 
     # calculate total number bins across all pIDs
     N_bins = n_bins * N_pIDs
+
+    # Check that there are enough bins in total to estimate errors.
+    if N_bins <= 1
+        throw(ArgumentError("The total number of bins is $N_bins, so measurement errors cannot be estimated; at least two bins are required."))
+    end
+
+    # open output HDF5 stats file if root process,
+    # after the checks so that no files are left open if they fail
+    h5_stats_filename = joinpath(folder, filename)
+    H5StatsFile = isroot ? h5open(h5_stats_filename, "w") : nothing
+
+    # open bin file
+    H5BinFile = h5open(h5_bin_filename, "r")
 
     # get all equal-time correlations if necessary
     if process_all_equal_time_measurements
@@ -132,8 +148,11 @@ function _process_measurements(
     # get the input global measurements group
     Global_In = H5BinFile["GLOBAL"]
 
+    # global measurements to process, which is the same on every process
+    global_keys = process_global_measurements ? keys(Global_In) : String[]
+
     # iterate over global measurements
-    for key in keys(Global_In)
+    for key in global_keys
         # read in the global measurement bins for the current pID and rebin it
         binned_vals = MPI.gather(rebin(read(Global_In[key]), n_bins), comm)
         # if root process
@@ -158,21 +177,23 @@ function _process_measurements(
     end
 
     # calculate the compressibility
-    n̄ = rebin(read(Global_In["density"]), n_bins)
-    N² = rebin(read(Global_In["Nsqrd"]), n_bins)
-    n̄ = MPI.gather(n̄, comm)
-    N² = MPI.gather(N², comm)
-    if isroot
-        n̄ = vcat(n̄...)
-        N² = vcat(N²...)
-        S = binned_sign
-        κ, Δκ = jackknife(
-            (n̄, N̄², S̄) -> (β/N_orbitals)*(N̄²/S̄ - (N_orbitals*n̄/S̄)^2),
-            n̄, N², S
-        )
-        Compressibility = create_group(Global_Out, "compressibility")
-        Compressibility["MEAN"] = κ
-        Compressibility["STD"] = Δκ
+    if process_global_measurements
+        n̄ = rebin(read(Global_In["density"]), n_bins)
+        N² = rebin(read(Global_In["Nsqrd"]), n_bins)
+        n̄ = MPI.gather(n̄, comm)
+        N² = MPI.gather(N², comm)
+        if isroot
+            n̄ = vcat(n̄...)
+            N² = vcat(N²...)
+            S = binned_sign
+            κ, Δκ = jackknife(
+                (n̄, N̄², S̄) -> (β/N_orbitals)*(N̄²/S̄ - (N_orbitals*n̄/S̄)^2),
+                n̄, N², S
+            )
+            Compressibility = create_group(Global_Out, "compressibility")
+            Compressibility["MEAN"] = κ
+            Compressibility["STD"] = Δκ
+        end
     end
 
     # get the output local measurement group
@@ -181,8 +202,11 @@ function _process_measurements(
     # get the input local measurements group
     Local_In = H5BinFile["LOCAL"]
 
+    # local measurements to process, which is the same on every process
+    local_keys = process_local_measurements ? keys(Local_In) : String[]
+
     # iterate over local measurements
-    for key in keys(Local_In)
+    for key in local_keys
         # get the input measurement bins dataset
         Measurement_In = Local_In[key]
         # gather rebinned measurement data

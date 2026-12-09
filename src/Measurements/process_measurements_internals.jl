@@ -18,30 +18,44 @@ function _process_measurements(
     composite_integrated::Vector{String}
 )
 
-    # open output HDF5 stats file
-    h5_stats_filename = joinpath(folder, filename)
-    H5StatsFile = h5open(h5_stats_filename, "w")
-
     # get directory containing bin folder
     bin_folder = joinpath(folder, "bins")
 
     # HDF5 bin file names
     h5_bin_filenames = [joinpath(bin_folder, "bins_pID-$(pID).h5") for pID in pIDs]
 
-    # open all the input HDF5 bin files
-    H5BinFiles = [h5open(file, "r") for file in h5_bin_filenames]
-
     # number of HDF5 files containing binned data
     N_pIDs = length(pIDs)
 
-    # get the number of bins per pID
-    n_data_bins = read_attribute(H5BinFiles[1], "N_BINS")
-    n_bins = isnothing(n_bins) ? n_data_bins : n_bins
-    @assert (n_data_bins % n_bins) == 0
-    @assert N_pIDs * n_bins > 1 "The total number of data bins is one or smaller, and therefore measurement errors cannot be estimated."
+    # get the number of data bins written for each pID
+    n_data_bins = [h5open(file -> read_attribute(file, "N_BINS"), h5_bin_filename) for h5_bin_filename in h5_bin_filenames]
+
+    # by default, use the number of data bins written for the first pID
+    n_bins = isnothing(n_bins) ? n_data_bins[1] : n_bins
+
+    # Check that the binned data for each pID can be rebinned into n_bins bins.
+    for n in 1:N_pIDs
+        if n_bins < 1 || !iszero(n_data_bins[n] % n_bins)
+            throw(ArgumentError(
+                "The number of bins n_bins = $n_bins must be a positive factor of the number of data bins ($(n_data_bins[n])) written for pID = $(pIDs[n])."
+            ))
+        end
+    end
 
     # calculate total number bins across all pIDs
     N_bins = n_bins * N_pIDs
+
+    # Check that there are enough bins in total to estimate errors.
+    if N_bins <= 1
+        throw(ArgumentError("The total number of bins is $N_bins, so measurement errors cannot be estimated; at least two bins are required."))
+    end
+
+    # open output HDF5 stats file
+    h5_stats_filename = joinpath(folder, filename)
+    H5StatsFile = h5open(h5_stats_filename, "w")
+
+    # open all the input HDF5 bin files
+    H5BinFiles = [h5open(file, "r") for file in h5_bin_filenames]
 
     # get all equal-time correlations if necessary
     if process_all_equal_time_measurements
@@ -123,20 +137,21 @@ function _process_measurements(
     end
 
 
-    # calculate the compressibility.
     # calculate the compressibility using fluctuation-dissipation theorem
     # such that κ = (β/N)⋅(⟨N²⟩-⟨N⟩²), using the jackknife method
     # with re-weighting to account for the sign problem
-    n = vcat((rebin(read(H5BinFiles[i]["GLOBAL/density"]),n_bins) for i in 1:N_pIDs)...)
-    N² = vcat((rebin(read(H5BinFiles[i]["GLOBAL/Nsqrd"]), n_bins) for i in 1:N_pIDs)...)
-    S = binned_sign
-    κ, Δκ = jackknife(
-        (n̄, N̄², S̄) -> (β/N_orbitals)*(N̄²/S̄ - (N_orbitals*n̄/S̄)^2),
-         n, N², S
-    )
-    Compressibility = create_group(Global_Out, "compressibility")
-    Compressibility["MEAN"] = κ
-    Compressibility["STD"] = Δκ
+    if process_global_measurements
+        n = vcat((rebin(read(H5BinFiles[i]["GLOBAL/density"]),n_bins) for i in 1:N_pIDs)...)
+        N² = vcat((rebin(read(H5BinFiles[i]["GLOBAL/Nsqrd"]), n_bins) for i in 1:N_pIDs)...)
+        S = binned_sign
+        κ, Δκ = jackknife(
+            (n̄, N̄², S̄) -> (β/N_orbitals)*(N̄²/S̄ - (N_orbitals*n̄/S̄)^2),
+             n, N², S
+        )
+        Compressibility = create_group(Global_Out, "compressibility")
+        Compressibility["MEAN"] = κ
+        Compressibility["STD"] = Δκ
+    end
 
     # iterate over local measurements
     Local_Out = H5StatsFile["LOCAL"]
@@ -237,75 +252,76 @@ function process_correlations!(
     # number of bins per pID
     n_bins = N_bins ÷ N_pIDs
 
+    # Iterate over correlations.
     for key in keys(Correlations_Out)
 
-        # get the output group for the position space correlation
-        Position_Out = Correlations_Out[key]["POSITION"]
+        # process the position-space and momentum-space correlations
+        for space in ("POSITION", "MOMENTUM")
 
-        # get the input binned datasets for the position correlations
-        Positions_In = tuple((H5BinFiles[n]["CORRELATIONS"][correlation_type][key]["POSITION"] for n in 1:N_pIDs)...)
+            # get the input binned datasets for each pID
+            Datasets_In = [H5BinFiles[n]["CORRELATIONS"][correlation_type][key][space] for n in 1:N_pIDs]
 
-        # get the dimensionality of the correlation data.
-        # first dimension is cut off as that one corresponds to the bins.
-        dims = size(first(Positions_In))[2:end]
+            # dimensions of the correlation data, where the first dimension corresponding to the bins is cut off
+            dims = size(first(Datasets_In))[2:end]
 
-        # allocate arrays to contain stats
-        average = zeros(Complex{T}, dims)
-        stdev = zeros(T, dims)
+            # Number of spatial dimensions of the lattice. The remaining dimensions after the spatial
+            # dimensions correspond to imaginary time for time-displaced correlations,
+            # and to the ID pair for standard correlations.
+            D = length(dims) - Int(startswith(correlation_type, "STANDARD")) - Int(endswith(correlation_type, "TIME-DISPLACED"))
 
-        # iterate over all correlation displacement vectors
-        for c in CartesianIndices(dims)
-            # concatenate rebinned data for each pID together
-            data = vcat((
-                # rebin the data associated with single pID
-                rebin(
-                    # read in the binned data associated with each pID
-                    Positions_In[n][:,c.I...],
-                    n_bins
-                )
-                # iterate over pIDs
-                for n in 1:N_pIDs
-            )...)
+            # calculate the stats
+            average = zeros(Complex{T}, dims)
+            stdev = zeros(T, dims)
+            _jackknife_correlation_slices!(
+                average, stdev, Datasets_In, D, n_bins,
+                binned_sign, jackknife_sample_means, jackknife_g
+            )
+
+            # record the final stats
+            Correlations_Out[key][space]["MEAN"] = average
+            Correlations_Out[key][space]["STD"] = stdev
+        end
+    end
+
+    return nothing
+end
+
+# Calculate the jackknife mean and error of correlation data binned in the datasets `Datasets_In`,
+# one dataset per pID, where the first dimension of each dataset corresponds to the bins,
+# and the next `D` dimensions correspond to the lattice. The data is read one slice at a time,
+# where each slice contains the data for every displacement or momentum vector,
+# for a single value of the remaining indices (imaginary time and/or ID pair).
+# The datasets are typically HDF5 datasets, but may be any arrays supporting the same indexing.
+function _jackknife_correlation_slices!(
+    average::AbstractArray{Complex{T}},
+    stdev::AbstractArray{T},
+    Datasets_In::AbstractVector,
+    D::Int,
+    n_bins::Int,
+    binned_sign::Vector{Complex{T}},
+    jackknife_sample_means::Tuple{Vector{Complex{T}},Vector{Complex{T}}},
+    jackknife_g::Vector{Complex{T}}
+) where {T<:AbstractFloat}
+
+    # dimensions of the correlation data, without the bin dimension
+    dims = size(average)
+
+    # index ranges spanning the lattice
+    L = dims[1:D]
+    Ls = tuple((1:l for l in L)...)
+
+    # iterate over the remaining indices
+    for n in CartesianIndices(dims[D+1:end])
+        # read in a slice of the binned data for each pID, rebin it, and concatenate the bins of all pIDs
+        data = vcat((rebin(Dataset_In[:, Ls..., n.I...], n_bins) for Dataset_In in Datasets_In)...)
+        # iterate over displacement or momentum vectors
+        for c in CartesianIndices(L)
             # calculate the stats doing jackknife reweighting
-            average[c], stdev[c] = jackknife(
-                /, data, binned_sign;
+            average[c, n], stdev[c, n] = jackknife(
+                /, view(data, :, c.I...), binned_sign;
                 jackknife_sample_means, jackknife_g
             )
         end
-
-        # record the final stats
-        Position_Out["MEAN"] = average
-        Position_Out["STD"] = stdev
-
-        # get the output group for the momentum space correlation
-        Momentum_Out = Correlations_Out[key]["MOMENTUM"]
-
-        # get the input binned datasets for the position correlations
-        Momentum_In = tuple((H5BinFiles[n]["CORRELATIONS"][correlation_type][key]["MOMENTUM"] for n in 1:N_pIDs)...)
-
-        # iterate over all scatting momentum vectors
-        for c in CartesianIndices(dims)
-            # concatenate rebinned data for each pID together
-            data = vcat((
-                # rebin the data associated with single pID
-                rebin(
-                    # read in the binned data associated with each pID
-                    Momentum_In[n][:,c.I...],
-                    n_bins
-                )
-                # iterate over pIDs
-                for n in 1:N_pIDs
-            )...)
-            # calculate the stats doing jackknife reweighting
-            average[c], stdev[c] = jackknife(
-                /, data, binned_sign;
-                jackknife_sample_means, jackknife_g
-            )
-        end
-
-        # record the final stats
-        Momentum_Out["MEAN"] = average
-        Momentum_Out["STD"] = stdev
     end
 
     return nothing
