@@ -39,7 +39,7 @@ function initialize_measurement_container(
         "double_occ" => zeros(Complex{T}, norbitals), # average double occupancy for each orbital
     )
 
-    # initialize time displaced correlation measurement dictionary
+    # initialize equal-time correlation measurement dictionary
     equaltime_correlations = Dict{String, CorrelationContainer{D,T}}()
 
     # initialize time displaced correlation measurement dictionary
@@ -48,13 +48,13 @@ function initialize_measurement_container(
     # initialize integrated correlation measurement dictionary
     integrated_correlations = Dict{String, CorrelationContainer{D,T}}()
 
-    # initialize time displaced correlation measurement dictionary
+    # initialize equal-time composite correlation measurement dictionary
     equaltime_composite_correlations = Dict{String, CompositeCorrelationContainer{D,D,T}}()
 
-    # initialize time displaced correlation measurement dictionary
+    # initialize time displaced composite correlation measurement dictionary
     time_displaced_composite_correlations = Dict{String, CompositeCorrelationContainer{D,D+1,T}}()
 
-    # initialize integrated correlation measurement dictionary
+    # initialize integrated composite correlation measurement dictionary
     integrated_composite_correlations = Dict{String, CompositeCorrelationContainer{D,D,T}}()
 
     # initialize fft plan
@@ -182,7 +182,7 @@ Initialize Hubbard model related measurements.
 
 # Initialized Measurements:
 
-- `hubbard_energy`: Refer to [`measure_hopping_energy`](@ref).
+- `hubbard_energy`: Refer to [`measure_hubbard_energy`](@ref).
 """
 function initialize_measurements!(
     measurement_container::NamedTuple,
@@ -212,7 +212,7 @@ Initialize Extended Hubbard model related measurements.
 
 # Initialized Measurements:
 
-- `ext_hubbard_energy`: Refer to [`measure_ext_hub_energy`](@ref).
+- `ext_hub_energy`: Refer to [`measure_ext_hub_energy`](@ref).
 """
 function initialize_measurements!(
     measurement_container::NamedTuple,
@@ -357,10 +357,14 @@ end
 
 Initialize measurements of `correlation` for all ID pairs; refer to [`CORRELATION_FUNCTIONS`](@ref) for ID type associated
 with each correlation measurement.
-The name `correlation` must therefore also appear in [`CORRELATION_FUNCTIONS`]@ref.
+The name `correlation` must therefore also appear in [`CORRELATION_FUNCTIONS`](@ref).
 If `time_displaced = true` then time-displaced and integrated correlation measurements are made.
 If `time_displaced = false` and `integrated = false`, then just equal-time correlation measurements are made.
 If `time_displaced = false` and `integrated = true`, then both equal-time and integrated correlation measurements are made.
+
+Each type of correlation measurement can only be initialized once, so all ID pairs to be measured must be passed
+in a single call. The same `time_displaced` and `integrated` settings apply to all of these ID pairs. Note that
+the time-displaced correlation measurement includes the equal-time correlation as its ``\tau = 0`` value.
 """
 function initialize_correlation_measurements!(;
     measurement_container::NamedTuple,
@@ -371,9 +375,29 @@ function initialize_correlation_measurements!(;
     integrated::Bool = false
 )  where {T<:AbstractFloat, D, N}
 
-    # # set integrated to false for electron green's function
-    # if (integrated == true) && (correlation ∈ ("greens", "greens_up", "greens_dn"))
-    #     integrated = false
+    (; time_displaced_correlations, integrated_correlations, equaltime_correlations) = measurement_container
+
+    # check to make sure valid correlation measurement
+    if !(correlation in keys(CORRELATION_FUNCTIONS))
+        throw(ArgumentError("\"$correlation\" is not a valid correlation measurement; refer to `CORRELATION_FUNCTIONS`."))
+    end
+
+    # each type of correlation measurement can only be initialized once
+    already_initialized = haskey(equaltime_correlations, correlation) ||
+                          haskey(time_displaced_correlations, correlation) ||
+                          haskey(integrated_correlations, correlation)
+    if already_initialized
+        throw(ArgumentError("The \"$correlation\" correlation measurement has already been initialized. All ID pairs to be measured must be passed in a single call."))
+    end
+
+    # make sure no ID pair appears more than once
+    if !allunique(pairs)
+        throw(ArgumentError("The ID pairs for the \"$correlation\" correlation measurement contain duplicates."))
+    end
+
+    # make sure the IDs are valid
+    _check_correlation_ids(model_geometry, correlation, pairs)
+
     # if time-displaced measurements are being made then also make integrated measurements
     if time_displaced == true
         integrated = true
@@ -381,20 +405,26 @@ function initialize_correlation_measurements!(;
 
     # iterate over all bond/orbital ID pairs
     for pair in pairs
-        initialize_correlation_measurement!(
-            measurement_container = measurement_container,
-            model_geometry = model_geometry,
-            correlation = correlation,
-            pair = pair,
-            time_displaced = time_displaced,
-            integrated = integrated
-        )
+        _initialize_correlation_measurement!(measurement_container, correlation, pair, time_displaced, integrated)
     end
 
     return nothing
 end
 
-# initialize a single correlation measurement
+@doc raw"""
+    initialize_correlation_measurement!(;
+        measurement_container::NamedTuple,
+        model_geometry::ModelGeometry{D,T,N},
+        correlation::String,
+        pair::NTuple{2,Int},
+        time_displaced::Bool,
+        integrated::Bool = false
+    )  where {T<:AbstractFloat, D, N}
+
+Initialize a measurement of `correlation` for a single ID pair. This is equivalent to calling
+[`initialize_correlation_measurements!`](@ref) with `pairs = [pair]`, so each type of correlation
+measurement can still only be initialized once.
+"""
 function initialize_correlation_measurement!(;
     measurement_container::NamedTuple,
     model_geometry::ModelGeometry{D,T,N},
@@ -404,16 +434,73 @@ function initialize_correlation_measurement!(;
     integrated::Bool = false
 )  where {T<:AbstractFloat, D, N}
 
-    (; time_displaced_correlations, integrated_correlations, equaltime_correlations) = measurement_container
+    initialize_correlation_measurements!(
+        measurement_container = measurement_container,
+        model_geometry = model_geometry,
+        correlation = correlation,
+        pairs = [pair],
+        time_displaced = time_displaced,
+        integrated = integrated
+    )
 
-    # check to make sure valid correlation measurement
-    @assert correlation in keys(CORRELATION_FUNCTIONS)
+    return nothing
+end
+
+# make sure the orbital and bond IDs appearing in the ID pairs of a correlation measurement are valid.
+# Hopping and phonon IDs are not checked, as they are only known once the corresponding model
+# has been used to initialize measurements.
+function _check_correlation_ids(
+    model_geometry::ModelGeometry,
+    correlation::String,
+    pairs::AbstractVector{NTuple{2,Int}}
+)
+
+    # get the type of ID used by the correlation measurement
+    id_type = CORRELATION_FUNCTIONS[correlation]
+
+    # get the number of valid IDs
+    if id_type == "ORBITAL_ID"
+        nids = model_geometry.unit_cell.n
+    elseif id_type == "BOND_ID"
+        nids = length(model_geometry.bonds)
+    else
+        return nothing
+    end
+
+    # check each ID
+    for pair in pairs
+        for id in pair
+            if !(1 <= id <= nids)
+                throw(ArgumentError("The $id_type $id in ID pair $pair of the \"$correlation\" correlation measurement is out of bounds."))
+            end
+        end
+    end
+
+    return nothing
+end
+
+# initialize a single correlation measurement
+function _initialize_correlation_measurement!(
+    measurement_container::NamedTuple,
+    correlation::String,
+    pair::NTuple{2,Int},
+    time_displaced::Bool,
+    integrated::Bool
+)
+
+    (; time_displaced_correlations, integrated_correlations, equaltime_correlations) = measurement_container
 
     # extent of lattice in unit cells
     L = measurement_container.L
 
+    # number of spatial dimensions
+    D = length(L)
+
     # length of imaginary time axis
     Lτ = measurement_container.Lτ
+
+    # floating point precision
+    T = real(eltype(measurement_container.a))
 
     # if time displaced or integrated measurement should be made
     if time_displaced || integrated
@@ -533,28 +620,40 @@ function initialize_composite_correlation_measurement!(;
        L, Lτ
     ) = measurement_container
 
-    @assert correlation in keys(CORRELATION_FUNCTIONS)
-    @assert(
-        !(isnothing(ids) && isnothing(id_pairs)),
-        "One of the keywords `ids` or `id_pairs` needs to be assigned."
-    )
-    @assert(
-        !(!isnothing(ids) && !isnothing(id_pairs)),
-        "Only one of the keywords `ids` or `id_pairs` should be assigned."
-    )
+    # check to make sure valid correlation measurement
+    if !(correlation in keys(CORRELATION_FUNCTIONS))
+        throw(ArgumentError("\"$correlation\" is not a valid correlation measurement; refer to `CORRELATION_FUNCTIONS`."))
+    end
 
-    # # set integrated to false for electron green's function
-    # if (integrated == true) && (correlation ∈ ("greens", "greens_up", "greens_dn"))
-    #     integrated = false
+    # each composite correlation measurement name can only be used once
+    already_initialized = haskey(equaltime_composite_correlations, name) ||
+                          haskey(time_displaced_composite_correlations, name) ||
+                          haskey(integrated_composite_correlations, name)
+    if already_initialized
+        throw(ArgumentError("A composite correlation measurement named \"$name\" has already been initialized."))
+    end
+
+    # exactly one of `ids` or `id_pairs` must be specified
+    if isnothing(ids) && isnothing(id_pairs)
+        throw(ArgumentError("One of the keywords `ids` or `id_pairs` needs to be assigned."))
+    end
+    if !isnothing(ids) && !isnothing(id_pairs)
+        throw(ArgumentError("Only one of the keywords `ids` or `id_pairs` should be assigned."))
+    end
+
     # if time-displaced measurements are being made then also make integrated measurements
     if time_displaced == true
         integrated = true
     end
 
     if isa(ids, Vector{Int}) && isa(id_pairs, Nothing)
-        @assert length(ids) == length(coefficients) "Length of `ids` and `coefficients` do not match."
+        if length(ids) != length(coefficients)
+            throw(ArgumentError("Length of `ids` and `coefficients` do not match."))
+        end
         displacement_vecs = isnothing(displacement_vecs) ? [zeros(T,D) for i in ids] : displacement_vecs
-        @assert length(ids) == length(displacement_vecs) "Length of `ids` and `displacement_vecs` do not match."
+        if length(ids) != length(displacement_vecs)
+            throw(ArgumentError("Length of `ids` and `displacement_vecs` do not match."))
+        end
         coefs = Complex{T}[]
         id_pairs = NTuple{2,Int}[]
         dvecs = SVector{D,T}[]
@@ -566,11 +665,18 @@ function initialize_composite_correlation_measurement!(;
             end
         end
     else
-        @assert length(id_pairs) == length(coefficients)
+        if length(id_pairs) != length(coefficients)
+            throw(ArgumentError("Length of `id_pairs` and `coefficients` do not match."))
+        end
         coefs = Complex{T}[coefficients...]
         dvecs = isnothing(displacement_vecs) ? [SVector{D,T}(zeros(T,D)) for c in coefs] : [SVector{D,T}(v) for v in displacement_vecs]
-        @assert length(dvecs) == length(coefs) "Length of `coefficients` and `displacement_vecs` do not match."
+        if length(dvecs) != length(coefs)
+            throw(ArgumentError("Length of `coefficients` and `displacement_vecs` do not match."))
+        end
     end
+
+    # make sure the IDs are valid
+    _check_correlation_ids(model_geometry, correlation, id_pairs)
 
     # if time displaced or integrated measurement should be made
     if time_displaced || integrated
