@@ -35,7 +35,7 @@ This function returns `(accepted, logdetGup, sgndetGup, logdetGdn, sgndetGdn)`.
 - `fermion_greens_calculator_up::FermionGreensCalculator{H,R}`: Contains matrix factorization information for current spin-up sector state.
 - `fermion_greens_calculator_dn::FermionGreensCalculator{H,R}`: Contains matrix factorization information for current spin-down sector state.
 - `fermion_greens_calculator_up_alt::FermionGreensCalculator{H,R}`: Used to calculate matrix factorizations for proposed spin-up sector state.
-- `fermion_greens_calculator_dn_alt::FermionGreensCalculator{H,R}`: Used to calculate matrix factorizations for proposed spin-up sector state.
+- `fermion_greens_calculator_dn_alt::FermionGreensCalculator{H,R}`: Used to calculate matrix factorizations for proposed spin-down sector state.
 - `Bup::Vector{P}`: Spin-up propagators for each imaginary time slice.
 - `Bdn::Vector{P}`: Spin-down propagators for each imaginary time slice.
 - `rng::AbstractRNG`: Random number generator used in method instead of global random number generator, important for reproducibility.
@@ -136,20 +136,32 @@ function reflection_update!(
         update!(fermion_path_integral_dn, ssh_parameters_dn, x, +1)
     end
 
-    # update the spin up and spin down propagators to reflect current phonon configuration
-    calculate_propagators!(Bup, fermion_path_integral_up, calculate_exp_K = calculate_exp_K, calculate_exp_V = calculate_exp_V)
-    calculate_propagators!(Bdn, fermion_path_integral_dn, calculate_exp_K = calculate_exp_K, calculate_exp_V = calculate_exp_V)
-
-    # update the Green's function to reflect the new phonon configuration
+    # initialize the fermion determinants of the proposed state to those of the current state,
+    # which is correct if the updated phonon modes do not couple to the electrons
     logdetGup′, sgndetGup′ = logdetGup, sgndetGup
     logdetGdn′, sgndetGdn′ = logdetGdn, sgndetGdn
-    try
-        logdetGup′, sgndetGup′ = calculate_equaltime_greens!(Gup′, fermion_greens_calculator_up_alt, Bup)
-        logdetGdn′, sgndetGdn′ = calculate_equaltime_greens!(Gdn′, fermion_greens_calculator_dn_alt, Bdn)
-    catch e
-        @info "Failed to evaluate Green's function matrix for proposed state in reflection update." exception=(e, catch_backtrace())
-        logdetGup′, sgndetGup′ = NaN, NaN
-        logdetGdn′, sgndetGdn′ = NaN, NaN
+
+    # whether the updated phonon modes couple to the electrons. If they do not, then the fermion
+    # determinants are unchanged by the update, and the propagators and Green's functions do not
+    # need to be recalculated
+    couples_to_electrons = calculate_exp_V || calculate_exp_K
+
+    # if the updated phonon modes couple to the electrons
+    if couples_to_electrons
+
+        # update the propagators to reflect the proposed phonon configuration
+        calculate_propagators!(Bup, fermion_path_integral_up, calculate_exp_K = calculate_exp_K, calculate_exp_V = calculate_exp_V)
+        calculate_propagators!(Bdn, fermion_path_integral_dn, calculate_exp_K = calculate_exp_K, calculate_exp_V = calculate_exp_V)
+
+        # update the Green's function to reflect the proposed phonon configuration
+        try
+            logdetGup′, sgndetGup′ = calculate_equaltime_greens!(Gup′, fermion_greens_calculator_up_alt, Bup)
+            logdetGdn′, sgndetGdn′ = calculate_equaltime_greens!(Gdn′, fermion_greens_calculator_dn_alt, Bdn)
+        catch e
+            @info "Failed to evaluate Green's function matrix for proposed state in reflection update." exception=(e, catch_backtrace())
+            logdetGup′, sgndetGup′ = NaN, NaN
+            logdetGdn′, sgndetGdn′ = NaN, NaN
+        end
     end
 
     # check of fermion determinants are finite
@@ -179,10 +191,13 @@ function reflection_update!(
         logdetGdn = logdetGdn′
         sgndetGup = sgndetGup′
         sgndetGdn = sgndetGdn′
-        copyto!(Gup, Gup′)
-        copyto!(Gdn, Gdn′)
-        copyto!(fermion_greens_calculator_up, fermion_greens_calculator_up_alt)
-        copyto!(fermion_greens_calculator_dn, fermion_greens_calculator_dn_alt)
+        # the Green's functions only change if the updated phonon modes couple to the electrons
+        if couples_to_electrons
+            copyto!(Gup, Gup′)
+            copyto!(Gdn, Gdn′)
+            copyto!(fermion_greens_calculator_up, fermion_greens_calculator_up_alt)
+            copyto!(fermion_greens_calculator_dn, fermion_greens_calculator_dn_alt)
+        end
         ΔSb = Sb′ - Sb
         fermion_path_integral_up.Sb += ΔSb
         fermion_path_integral_dn.Sb += ΔSb
@@ -238,7 +253,7 @@ This function returns `(accepted, logdetG, sgndetG)`.
 - `G::Matrix{H}`: equal-time Greens function matrix.
 - `logdetG::R`: Log of the determinant of the equal-time Greens function matrix.
 - `sgndetG::H`: Sign/phase of the determinant of the equal-time Greens function matrix.
-- `electron_phonon_parameters::ElectronPhonParameters{T,R}`: Electron-phonon parameters, including the current phonon configuration.
+- `electron_phonon_parameters::ElectronPhononParameters{T,R}`: Electron-phonon parameters, including the current phonon configuration.
 
 # Keyword Arguments
 
@@ -247,7 +262,7 @@ This function returns `(accepted, logdetG, sgndetG)`.
 - `fermion_greens_calculator_alt::FermionGreensCalculator{H,R}`: Used to calculate matrix factorizations for proposed state.
 - `B::Vector{P}`: Propagators for each imaginary time slice.
 - `rng::AbstractRNG`: Random number generator used in method instead of global random number generator, important for reproducibility.
-- `phonon_types = nothing`: Collection of phonon types (specified my `PHONON_ID`) in the unit cell to randomly sample a phonon mode from. If `nothing` then all phonon modes in the unit cell are considered.
+- `phonon_types = nothing`: Collection of phonon types (specified by `PHONON_ID`) in the unit cell to randomly sample a phonon mode from. If `nothing` then all phonon modes in the unit cell are considered.
 """
 function reflection_update!(
     # ARGUMENTS
@@ -324,16 +339,28 @@ function reflection_update!(
         update!(fermion_path_integral, ssh_parameters, x, +1)
     end
 
-    # update the spin up and spin down propagators to reflect current phonon configuration
-    calculate_propagators!(B, fermion_path_integral, calculate_exp_K = calculate_exp_K, calculate_exp_V = calculate_exp_V)
-
-    # update the Green's function to reflect the new phonon configuration
+    # initialize the fermion determinants of the proposed state to those of the current state,
+    # which is correct if the updated phonon modes do not couple to the electrons
     logdetG′, sgndetG′ = logdetG, sgndetG
-    try
-        logdetG′, sgndetG′ = calculate_equaltime_greens!(G′, fermion_greens_calculator_alt, B)
-    catch e
-        @info "Failed to evaluate Green's function matrix for proposed state in reflection update, update rejected." exception=(e, catch_backtrace())
-        logdetG′, sgndetG′ = NaN, NaN
+
+    # whether the updated phonon modes couple to the electrons. If they do not, then the fermion
+    # determinants are unchanged by the update, and the propagators and Green's functions do not
+    # need to be recalculated
+    couples_to_electrons = calculate_exp_V || calculate_exp_K
+
+    # if the updated phonon modes couple to the electrons
+    if couples_to_electrons
+
+        # update the propagators to reflect the proposed phonon configuration
+        calculate_propagators!(B, fermion_path_integral, calculate_exp_K = calculate_exp_K, calculate_exp_V = calculate_exp_V)
+
+        # update the Green's function to reflect the proposed phonon configuration
+        try
+            logdetG′, sgndetG′ = calculate_equaltime_greens!(G′, fermion_greens_calculator_alt, B)
+        catch e
+            @info "Failed to evaluate Green's function matrix for proposed state in reflection update, update rejected." exception=(e, catch_backtrace())
+            logdetG′, sgndetG′ = NaN, NaN
+        end
     end
     
     # check if fermion determinant is finite
@@ -362,8 +389,11 @@ function reflection_update!(
     if rand(rng) < P_i
         logdetG = logdetG′
         sgndetG = sgndetG′
-        copyto!(G, G′)
-        copyto!(fermion_greens_calculator, fermion_greens_calculator_alt)
+        # the Green's functions only change if the updated phonon modes couple to the electrons
+        if couples_to_electrons
+            copyto!(G, G′)
+            copyto!(fermion_greens_calculator, fermion_greens_calculator_alt)
+        end
         fermion_path_integral.Sb += (Sb′ - Sb)
         accepted = true
     else
@@ -404,6 +434,21 @@ function _sample_phonon_mode(rng::AbstractRNG, nphonon::Int, Nunitcells::Int, ma
     # if set of phonon types unit cell is not specified set to all phonon modes in unit cell
     if isnothing(phonon_types)
         phonon_types = 1:nphonon
+    end
+
+    # make sure the phonon types are valid
+    for phonon_type in phonon_types
+        if !(1 <= phonon_type <= nphonon)
+            throw(ArgumentError("Phonon type $phonon_type in `phonon_types` is out of bounds."))
+        end
+    end
+
+    # make sure at least one of the phonon types has a finite mass, as otherwise
+    # there is no phonon mode that can be updated. Note that all phonon modes of
+    # a given type share the same mass, which is the mass of the first one.
+    finite_mass_phonon_types = filter(phonon_type -> isfinite(masses[(phonon_type-1)*Nunitcells + 1]), phonon_types)
+    if isempty(finite_mass_phonon_types)
+        throw(ArgumentError("All phonon types in `phonon_types` have infinite mass, so there are no phonon modes to update."))
     end
 
     # sample phonon mode with finite mass

@@ -39,11 +39,11 @@ the number of phonon fields being updated.
 - `fermion_greens_calculator_up::FermionGreensCalculator{H,R}`: Contains matrix factorization information for current spin-up sector state.
 - `fermion_greens_calculator_dn::FermionGreensCalculator{H,R}`: Contains matrix factorization information for current spin-down sector state.
 - `fermion_greens_calculator_up_alt::FermionGreensCalculator{H,R}`: Used to calculate matrix factorizations for proposed spin-up sector state.
-- `fermion_greens_calculator_dn_alt::FermionGreensCalculator{H,R}`: Used to calculate matrix factorizations for proposed spin-up sector state.
+- `fermion_greens_calculator_dn_alt::FermionGreensCalculator{H,R}`: Used to calculate matrix factorizations for proposed spin-down sector state.
 - `Bup::Vector{P}`: Spin-up propagators for each imaginary time slice.
 - `Bdn::Vector{P}`: Spin-down propagators for each imaginary time slice.
 - `rng::AbstractRNG`: Random number generator used in method instead of global random number generator, important for reproducibility.
-- `phonon_id::Union{Int, Nothing} = nothing`: Apply radial update to phonon fields corresponding tp specified `PHONON_ID`. If `phonon_id = nothing`, then radial update is applied to all phonon fields.
+- `phonon_id::Union{Int, Nothing} = nothing`: Apply radial update to phonon fields corresponding to specified `PHONON_ID`. If `phonon_id = nothing`, then radial update is applied to all phonon fields.
 - `σ::R = 1.0`: Relative size of the radial update.
 """
 function radial_update!(
@@ -105,6 +105,9 @@ function radial_update!(
 
     # get phonon fields and mass for specified phonon mode if necessary
     if !isnothing(phonon_id)
+        if !(1 <= phonon_id <= nphonon)
+            throw(ArgumentError("Phonon ID $phonon_id is out of bounds."))
+        end
         M′ = @view M[(phonon_id-1)*Nunitcells+1:phonon_id*Nunitcells]
         x′ = @view x[(phonon_id-1)*Nunitcells+1:phonon_id*Nunitcells, :]
     else
@@ -115,6 +118,11 @@ function radial_update!(
     # number of fields to update, excluding phonon fields that correspond
     # to phonon modes with infinite mass
     d = count(m -> isfinite(m), M′) * Lτ
+
+    # if there are no phonon fields to update, then the radial update is not defined
+    if iszero(d)
+        throw(ArgumentError("All phonon modes being updated have infinite mass, so there are no phonon fields to update."))
+    end
 
     # calculate standard deviation for normal distribution
     σR = σ / sqrt(d)
@@ -177,7 +185,7 @@ function radial_update!(
         # calculate the final bosonic action
         Sb′ = bosonic_action(electron_phonon_parameters)
 
-        # calculate final fermionci action
+        # calculate final fermionic action
         Sf′ = logdetGup′ + logdetGdn′
 
         # calculate final action
@@ -271,7 +279,7 @@ the number of phonon fields being updated.
 - `fermion_greens_calculator_alt::FermionGreensCalculator{H,R}`: Used to calculate matrix factorizations for proposed state.
 - `B::Vector{P}`: Propagators for each imaginary time slice.
 - `rng::AbstractRNG`: Random number generator used in method instead of global random number generator, important for reproducibility.
-- `phonon_id::Union{Int, Nothing} = nothing`: Apply radial update to phonon fields corresponding tp specified `PHONON_ID`. If `phonon_id = nothing`, then radial update is applied to all phonon fields.
+- `phonon_id::Union{Int, Nothing} = nothing`: Apply radial update to phonon fields corresponding to specified `PHONON_ID`. If `phonon_id = nothing`, then radial update is applied to all phonon fields.
 - `σ::R = 1.0`: Relative size of the radial update.
 """
 function radial_update!(
@@ -317,6 +325,9 @@ function radial_update!(
 
     # get phonon fields and mass for specified phonon mode if necessary
     if !isnothing(phonon_id)
+        if !(1 <= phonon_id <= nphonon)
+            throw(ArgumentError("Phonon ID $phonon_id is out of bounds."))
+        end
         M′ = @view M[(phonon_id-1)*Nunitcells+1:phonon_id*Nunitcells]
         x′ = @view x[(phonon_id-1)*Nunitcells+1:phonon_id*Nunitcells, :]
     else
@@ -327,6 +338,11 @@ function radial_update!(
     # number of fields to update, excluding phonon fields that correspond
     # to phonon modes with infinite mass
     d = count(m -> isfinite(m), M′) * Lτ
+
+    # if there are no phonon fields to update, then the radial update is not defined
+    if iszero(d)
+        throw(ArgumentError("All phonon modes being updated have infinite mass, so there are no phonon fields to update."))
+    end
 
     # calculate standard deviation for normal distribution
     σR = σ / sqrt(d)

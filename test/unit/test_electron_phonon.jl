@@ -522,3 +522,238 @@ end
     @test logdetGup ≈ fresh.logdetG
     @test logdetGdn ≈ fresh.logdetG
 end
+
+@testsnippet SingleCellPhonons begin
+
+    import SmoQyDQMC.LatticeUtilities as lu
+    import SmoQyDQMC.JDQMCFramework as dqmcf
+    using Random
+
+    # A lattice with a single unit cell containing two orbitals, with one phonon mode per orbital
+    # coupled to the orbital density. The masses of the two phonon modes are M1 and M2.
+    # Returns everything needed to perform phonon updates for a single spin species.
+    # If `couple_mode_2 = false`, then phonon mode 2 does not couple to the electrons.
+    # The number of unit cells in the lattice is L.
+    function single_cell_dqmc(; M1, M2, couple_mode_2 = true, L = 1, β = 1.0, Δτ = 0.1)
+        unit_cell = lu.UnitCell(lattice_vecs = [[1.0]], basis_vecs = [[0.0], [0.5]])
+        lattice = lu.Lattice(L = [L], periodic = [true])
+        model_geometry = ModelGeometry(unit_cell, lattice)
+        bond = lu.Bond(orbitals = (1,2), displacement = [0])
+        tbm = TightBindingModel(model_geometry = model_geometry, μ = 0.0, ϵ_mean = [0.0, 0.0], t_bonds = [bond], t_mean = [1.0])
+        tbp = TightBindingParameters(tight_binding_model = tbm, model_geometry = model_geometry, rng = Xoshiro(1))
+        epm = ElectronPhononModel(model_geometry = model_geometry, tight_binding_model = tbm)
+        add_phonon_mode!(electron_phonon_model = epm, phonon_mode = PhononMode(basis_vec = [0.0], Ω_mean = 1.0, M = M1))
+        add_phonon_mode!(electron_phonon_model = epm, phonon_mode = PhononMode(basis_vec = [0.5], Ω_mean = 1.0, M = M2))
+        coupled_orbitals = couple_mode_2 ? (1:2) : (1:1)
+        for orbital in coupled_orbitals
+            add_holstein_coupling!(
+                model_geometry = model_geometry, electron_phonon_model = epm,
+                holstein_coupling = HolsteinCoupling(model_geometry = model_geometry, phonon_id = orbital, orbital_id = orbital, displacement = [0], α_mean = 0.5)
+            )
+        end
+        epp = ElectronPhononParameters(
+            β = β, Δτ = Δτ, model_geometry = model_geometry, tight_binding_parameters = tbp,
+            electron_phonon_model = epm, rng = Xoshiro(2)
+        )
+        fpi = FermionPathIntegral(tight_binding_parameters = tbp, β = β, Δτ = Δτ)
+        initialize!(fpi, epp)
+        B = initialize_propagators(fpi, symmetric = false, checkerboard = false)
+        fgc = dqmcf.FermionGreensCalculator(B, β, Δτ, 5)
+        fgc_alt = dqmcf.FermionGreensCalculator(fgc)
+        G = zeros(2L, 2L)
+        logdetG, sgndetG = dqmcf.calculate_equaltime_greens!(G, fgc)
+        return (; epp, fpi, B, fgc, fgc_alt, G, logdetG, sgndetG)
+    end
+end
+
+@testitem "Phonon updates reject phonon modes that cannot be updated" setup=[SingleCellPhonons] begin
+
+    # phonon mode 1 has a finite mass, while phonon mode 2 is frozen
+    sim = single_cell_dqmc(M1 = 1.0, M2 = Inf)
+    (; epp, fpi, B, fgc, fgc_alt, G, logdetG, sgndetG) = sim
+    rng = Xoshiro(3)
+    kwargs = (fermion_path_integral = fpi, fermion_greens_calculator = fgc, fermion_greens_calculator_alt = fgc_alt, B = B, rng = rng)
+
+    # a swap may not involve a frozen phonon mode
+    @test_throws ArgumentError swap_update!(G, logdetG, sgndetG, epp; kwargs..., phonon_id_pairs = [(1,2)])
+    # with a single unit cell, two phonon modes with the same phonon ID cannot be swapped
+    @test_throws ArgumentError swap_update!(G, logdetG, sgndetG, epp; kwargs..., phonon_id_pairs = [(1,1)])
+    # so here there is no pair of phonon modes that can be swapped
+    @test_throws ArgumentError swap_update!(G, logdetG, sgndetG, epp; kwargs...)
+
+    # a radial update needs at least one phonon field with finite mass, and a valid phonon ID
+    @test_throws ArgumentError radial_update!(G, logdetG, sgndetG, epp; kwargs..., phonon_id = 2)
+    @test_throws ArgumentError radial_update!(G, logdetG, sgndetG, epp; kwargs..., phonon_id = 3)
+
+    # a reflection update needs at least one phonon type with finite mass, and valid phonon types
+    @test_throws ArgumentError reflection_update!(G, logdetG, sgndetG, epp; kwargs..., phonon_types = [2])
+    @test_throws ArgumentError reflection_update!(G, logdetG, sgndetG, epp; kwargs..., phonon_types = [3])
+
+    # valid reflection and radial updates only change the phonon fields of the phonon mode with finite mass
+    function valid_updates!(G, logdetG, sgndetG, epp, kwargs, N_updates)
+        for update in 1:N_updates
+            (_, logdetG, sgndetG) = reflection_update!(G, logdetG, sgndetG, epp; kwargs...)
+            (_, logdetG, sgndetG) = radial_update!(G, logdetG, sgndetG, epp; kwargs...)
+        end
+        return logdetG
+    end
+    valid_updates!(G, logdetG, sgndetG, epp, kwargs, 10)
+    @test all(isfinite, epp.x)
+    @test all(iszero, epp.x[2,:])
+end
+
+@testitem "Swap updates work with a single unit cell" setup=[SingleCellPhonons] begin
+
+    # both phonon modes have finite mass, so they can be swapped with each other,
+    # but not with themselves, as there is only one unit cell
+    sim = single_cell_dqmc(M1 = 1.0, M2 = 2.0)
+    (; epp, fpi, B, fgc, fgc_alt, G, logdetG, sgndetG) = sim
+    rng = Xoshiro(3)
+
+    function swap_updates!(G, logdetG, sgndetG, epp, fpi, B, fgc, fgc_alt, rng, N_updates)
+        for update in 1:N_updates
+            (_, logdetG, sgndetG) = swap_update!(
+                G, logdetG, sgndetG, epp,
+                fermion_path_integral = fpi, fermion_greens_calculator = fgc,
+                fermion_greens_calculator_alt = fgc_alt, B = B, rng = rng
+            )
+        end
+        return logdetG
+    end
+    logdetG = swap_updates!(G, logdetG, sgndetG, epp, fpi, B, fgc, fgc_alt, rng, 20)
+    @test isfinite(logdetG)
+end
+
+@testitem "Reflection, swap and radial updates keep the state consistent (one spin species)" setup=[HolsteinSSHChain] begin
+
+    # symmetric checkerboard propagators
+    tbp, epp = holstein_ssh_chain()
+    (; G, logdetG, sgndetG, fpi, B, fgc) = greens_from_scratch(tbp, epp; symmetric = true, checkerboard = true)
+    fgc_alt = dqmcf.FermionGreensCalculator(fgc)
+    rng = Xoshiro(4)
+
+    function phonon_updates!(G, logdetG, sgndetG, epp, fpi, fgc, fgc_alt, B, rng, N_rounds)
+        kwargs = (fermion_path_integral = fpi, fermion_greens_calculator = fgc, fermion_greens_calculator_alt = fgc_alt, B = B, rng = rng)
+        N_accepted = 0
+        for round in 1:N_rounds
+            (accepted, logdetG, sgndetG) = reflection_update!(G, logdetG, sgndetG, epp; kwargs...)
+            N_accepted += accepted
+            (accepted, logdetG, sgndetG) = swap_update!(G, logdetG, sgndetG, epp; kwargs...)
+            N_accepted += accepted
+            (accepted, logdetG, sgndetG) = radial_update!(G, logdetG, sgndetG, epp; kwargs...)
+            N_accepted += accepted
+        end
+        return logdetG, N_accepted
+    end
+    logdetG, N_accepted = phonon_updates!(G, logdetG, sgndetG, epp, fpi, fgc, fgc_alt, B, rng, 10)
+    @test N_accepted > 0
+
+    # compare against the state calculated from scratch for the final phonon fields
+    fresh = greens_from_scratch(tbp, epp; symmetric = true, checkerboard = true)
+    @test fpi.V ≈ fresh.fpi.V
+    @test fpi.t ≈ fresh.fpi.t
+    @test fpi.Sb ≈ SmoQyDQMC.bosonic_action(epp)
+    @test all(l -> B[l].expmΔτV ≈ fresh.B[l].expmΔτV, eachindex(B))
+    @test G ≈ fresh.G
+    @test logdetG ≈ fresh.logdetG
+end
+
+@testitem "Reflection, swap and radial updates keep the state consistent (two spin species)" setup=[HolsteinSSHChain] begin
+
+    # asymmetric dense propagators
+    tbp, epp = holstein_ssh_chain()
+    up = greens_from_scratch(tbp, epp; symmetric = false, checkerboard = false)
+    dn = greens_from_scratch(tbp, epp; symmetric = false, checkerboard = false)
+    # the two path integrals must be initialized together so that each records the total bosonic action once
+    fpi_up = FermionPathIntegral(tight_binding_parameters = tbp, β = epp.β, Δτ = epp.Δτ)
+    fpi_dn = FermionPathIntegral(tight_binding_parameters = tbp, β = epp.β, Δτ = epp.Δτ)
+    initialize!(fpi_up, fpi_dn, epp)
+    fgc_up_alt = dqmcf.FermionGreensCalculator(up.fgc)
+    fgc_dn_alt = dqmcf.FermionGreensCalculator(dn.fgc)
+    rng = Xoshiro(4)
+
+    function phonon_updates!(up, dn, epp, fpi_up, fpi_dn, fgc_up_alt, fgc_dn_alt, rng, N_rounds)
+        kwargs = (
+            fermion_path_integral_up = fpi_up, fermion_path_integral_dn = fpi_dn,
+            fermion_greens_calculator_up = up.fgc, fermion_greens_calculator_dn = dn.fgc,
+            fermion_greens_calculator_up_alt = fgc_up_alt, fermion_greens_calculator_dn_alt = fgc_dn_alt,
+            Bup = up.B, Bdn = dn.B, rng = rng
+        )
+        (logdetGup, sgndetGup, logdetGdn, sgndetGdn) = (up.logdetG, up.sgndetG, dn.logdetG, dn.sgndetG)
+        N_accepted = 0
+        for round in 1:N_rounds
+            (accepted, logdetGup, sgndetGup, logdetGdn, sgndetGdn) = reflection_update!(
+                up.G, logdetGup, sgndetGup, dn.G, logdetGdn, sgndetGdn, epp; kwargs...
+            )
+            N_accepted += accepted
+            (accepted, logdetGup, sgndetGup, logdetGdn, sgndetGdn) = swap_update!(
+                up.G, logdetGup, sgndetGup, dn.G, logdetGdn, sgndetGdn, epp; kwargs...
+            )
+            N_accepted += accepted
+            (accepted, logdetGup, sgndetGup, logdetGdn, sgndetGdn) = radial_update!(
+                up.G, logdetGup, sgndetGup, dn.G, logdetGdn, sgndetGdn, epp; kwargs...
+            )
+            N_accepted += accepted
+        end
+        return logdetGup, logdetGdn, N_accepted
+    end
+    logdetGup, logdetGdn, N_accepted = phonon_updates!(up, dn, epp, fpi_up, fpi_dn, fgc_up_alt, fgc_dn_alt, rng, 10)
+    @test N_accepted > 0
+
+    # compare against the state calculated from scratch for the final phonon fields
+    fresh = greens_from_scratch(tbp, epp; symmetric = false, checkerboard = false)
+    @test fpi_up.V ≈ fresh.fpi.V
+    @test fpi_dn.V ≈ fresh.fpi.V
+    @test fpi_up.t ≈ fresh.fpi.t
+    @test fpi_up.Sb ≈ SmoQyDQMC.bosonic_action(epp)
+    @test fpi_dn.Sb ≈ fpi_up.Sb
+    @test all(l -> up.B[l].expmΔτV ≈ fresh.B[l].expmΔτV, eachindex(up.B))
+    @test up.G ≈ fresh.G
+    @test dn.G ≈ fresh.G
+    @test logdetGup ≈ fresh.logdetG
+    @test logdetGdn ≈ fresh.logdetG
+end
+
+@testitem "Updates of phonon modes that do not couple to the electrons leave the Green's function unchanged" setup=[SingleCellPhonons] begin
+
+    # two unit cells, where phonon mode 2 has a finite mass but does not couple to the electrons
+    sim = single_cell_dqmc(M1 = 1.0, M2 = 1.0, couple_mode_2 = false, L = 2)
+    (; epp, fpi, B, fgc, fgc_alt, G, logdetG, sgndetG) = sim
+    rng = Xoshiro(3)
+    kwargs = (fermion_path_integral = fpi, fermion_greens_calculator = fgc, fermion_greens_calculator_alt = fgc_alt, B = B, rng = rng)
+
+    # record the initial state
+    G_initial = copy(G)
+    logdetG_initial = logdetG
+    x_initial = copy(epp.x)
+
+    # reflect and swap only phonon mode 2
+    # The action of phonon mode 2 is unchanged by these updates, so they are always accepted, and the
+    # phonon fields may return to their initial values. Therefore, record whether they changed after any update.
+    function uncoupled_updates!(G, logdetG, sgndetG, epp, kwargs, x_initial, N_updates)
+        N_accepted = 0
+        x_changed = false
+        for update in 1:N_updates
+            (accepted, logdetG, sgndetG) = reflection_update!(G, logdetG, sgndetG, epp; kwargs..., phonon_types = [2])
+            N_accepted += accepted
+            x_changed = x_changed || (epp.x != x_initial)
+            (accepted, logdetG, sgndetG) = swap_update!(G, logdetG, sgndetG, epp; kwargs..., phonon_id_pairs = [(2,2)])
+            N_accepted += accepted
+            x_changed = x_changed || (epp.x != x_initial)
+        end
+        return logdetG, N_accepted, x_changed
+    end
+    logdetG, N_accepted, x_changed = uncoupled_updates!(G, logdetG, sgndetG, epp, kwargs, x_initial, 20)
+
+    # the phonon fields of mode 2 changed, those of mode 1 did not
+    @test N_accepted > 0
+    @test x_changed
+    @test epp.x[1:2,:] == x_initial[1:2,:]
+
+    # the fermion determinant and Green's function are unchanged
+    @test logdetG == logdetG_initial
+    @test G == G_initial
+
+    # the recorded bosonic action is consistent with the phonon fields
+    @test fpi.Sb ≈ SmoQyDQMC.bosonic_action(epp)
+end
