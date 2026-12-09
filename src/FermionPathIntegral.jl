@@ -26,6 +26,13 @@ slice ``l \in [1, L_\tau],`` where ``\tau = \Delta\tau \cdot l`` and ``\beta = \
 - `eigen_ws::HermitianEigenWs{T,Matrix{T},R}`: For calculating eigenvalues and eigenvectors of `K` while avoiding dynamic memory allocations.
 - `u::Matrix{H}`: Temporary matrix to avoid dynamic allocation when performing local updates.
 - `v::Matrix{H}`: Temporary matrix to avoid dynamic allocation when performing local updates.
+- `hopping_slices::Vector{UnitRange{Int}}`: The columns of `neighbor_table` corresponding to each hopping ID.
+- `checkerboard_neighbors::Vector{Int}`: The columns of `neighbor_table` whose hoppings are represented by the checkerboard approximation when using mixed propagators.
+- `t_checkerboard_scratch::Vector{T}`: Scratch space that the hoppings `t[checkerboard_neighbors,l]` for an imaginary-time slice ``l`` are copied into
+  when updating the checkerboard part of a mixed propagator. The current hoppings are always stored in `t`.
+- `dense_neighbors::Vector{Int}`: The columns of `neighbor_table` whose hoppings are exponentiated exactly as a dense matrix when using mixed propagators.
+- `t_dense_cache::Matrix{T}`: A record for each imaginary-time slice ``l``, stored in `t_dense_cache[:,l]`, of the hoppings `t[dense_neighbors,l]` used
+  the last time the dense part of the mixed propagator for that slice was calculated, so that the dense exponentiated hopping matrix is only recalculated when these hoppings change.
 """
 mutable struct FermionPathIntegral{H<:Number, T<:Number, U<:Number, R<:AbstractFloat}
 
@@ -52,6 +59,16 @@ mutable struct FermionPathIntegral{H<:Number, T<:Number, U<:Number, R<:AbstractF
     u::Matrix{H}
 
     v::Matrix{H}
+
+    hopping_slices::Vector{UnitRange{Int}}
+
+    checkerboard_neighbors::Vector{Int}
+
+    t_checkerboard_scratch::Vector{T}
+
+    dense_neighbors::Vector{Int}
+
+    t_dense_cache::Matrix{T}
 end
 
 
@@ -134,7 +151,20 @@ function FermionPathIntegral(;
     u = zeros(H, Nsites, 2)
     v = zeros(H, Nsites, 2)
 
-    return FermionPathIntegral{H,Tk,Tv,R}(β, Δτ, Lτ, Nsites, neighbor_table, t, V, K, Sb, eigen_ws, u, v)
+    # columns of the neighbor table corresponding to each hopping ID
+    hopping_slices = copy(tbp.hopping_slices)
+
+    # The split of the hoppings into a checkerboard and a dense part, which is only used by mixed propagators,
+    # is set when mixed propagators are initialized by `initialize_propagators`.
+    checkerboard_neighbors = Int[]
+    t_checkerboard_scratch = Tk[]
+    dense_neighbors = Int[]
+    t_dense_cache = Matrix{Tk}(undef, 0, Lτ)
+
+    return FermionPathIntegral{H,Tk,Tv,R}(
+        β, Δτ, Lτ, Nsites, neighbor_table, t, V, K, Sb, eigen_ws, u, v,
+        hopping_slices, checkerboard_neighbors, t_checkerboard_scratch, dense_neighbors, t_dense_cache
+    )
 end
 
 
@@ -144,34 +174,75 @@ end
         fermion_path_integral::FermionPathIntegral;
         # KEYWORD ARGUMENTS
         symmetric::Bool,
-        checkerboard::Bool
+        checkerboard::Union{Bool, Vector{Int}}
     )
 
-Initialize a propagator for each imaginary time slice, returning a vector of type `Vector{<:AbstractPropagators{T,E}}`.
+Initialize a propagator for each imaginary time slice, returning a vector of type `Vector{<:AbstractPropagator{T,E}}`.
+
+If `symmetric = true`, then the propagators are defined using the symmetric Trotter decomposition
+``B_l = e^{-\Delta\tau K_l/2} e^{-\Delta\tau V_l} [e^{-\Delta\tau K_l/2}]^\dagger``, otherwise the asymmetric decomposition
+``B_l = e^{-\Delta\tau V_l} e^{-\Delta\tau K_l}`` is used.
+
+The `checkerboard` keyword argument determines how the exponentiated hopping matrix is represented:
+
+- `checkerboard = false`: The hopping matrix is exponentiated exactly as a dense matrix.
+- `checkerboard = true`: The exponentiated hopping matrix is represented by the checkerboard approximation.
+- `checkerboard = [hopping IDs...]`: Mixed propagators are used, where the hoppings with the listed hopping IDs are represented by the
+  checkerboard approximation, and all other hoppings are exponentiated exactly as a dense matrix. If no hopping IDs are listed, this is the same as
+  `checkerboard = false`, and if every hopping ID is listed, this is the same as `checkerboard = true`.
+
+Mixed propagators are useful when some hoppings change during the simulation, such as hoppings modulated by an SSH electron-phonon coupling,
+while others do not. Representing the changing hoppings with the checkerboard approximation makes them cheap to update,
+while the dense exponentiated matrix for the remaining hoppings is only recalculated when they change.
+Note that the split of the hoppings used by mixed propagators is recorded in `fermion_path_integral`, so each
+[`FermionPathIntegral`](@ref) should only be used with one vector of mixed propagators.
 """
 function initialize_propagators(
     # ARGUMENTS
     fermion_path_integral::FermionPathIntegral;
     # KEYWORD ARGUMENTS
     symmetric::Bool,
-    checkerboard::Bool
+    checkerboard::Union{Bool, Vector{Int}}
 )
 
-    # allocate propagators
     B = allocate_propagators(fermion_path_integral, symmetric=symmetric, checkerboard=checkerboard)
-
-    # calculate propagator matrices
-    calculate_propagators!(B, fermion_path_integral, calculate_exp_V=true, calculate_exp_K=true)
+    calculate_propagators!(B, fermion_path_integral, calculate_exp_K=true, calculate_exp_V=true)
 
     return B
 end
 
+# allocate the propagators for each imaginary-time slice
+function allocate_propagators(
+    fpi::FermionPathIntegral;
+    symmetric::Bool,
+    checkerboard::Union{Bool, Vector{Int}}
+)
 
-# allocate propagator matrices
-function allocate_propagators(fpi::FermionPathIntegral; symmetric::Bool, checkerboard::Bool)
+    # if hopping IDs are passed, determine whether exact, checkerboard or mixed propagators are needed
+    if isa(checkerboard, Vector{Int})
+        checkerboard_hopping_ids = checkerboard
+        _check_checkerboard_hopping_ids(fpi, checkerboard_hopping_ids)
+        if isempty(checkerboard_hopping_ids)
+            checkerboard = false
+        elseif length(checkerboard_hopping_ids) == length(fpi.hopping_slices)
+            checkerboard = true
+        else
+            checkerboard = checkerboard_hopping_ids
+        end
+    end
+
+    # initialize mixed propagators, with the hoppings for the passed hopping IDs represented by the checkerboard approximation
+    if isa(checkerboard, Vector{Int})
+
+        _set_mixed_hoppings!(fpi, checkerboard)
+        if symmetric
+            B = _allocate_symmetric_mixed_propagators(fpi)
+        else
+            B = _allocate_asymmetric_mixed_propagators(fpi)
+        end
 
     # initialize symmetric propagators using the checkerboard approximation
-    if symmetric && checkerboard
+    elseif symmetric && checkerboard
 
         B = _allocate_symmetric_checkerboard_propagators(fpi)
 
@@ -192,6 +263,48 @@ function allocate_propagators(fpi::FermionPathIntegral; symmetric::Bool, checker
     end
 
     return B
+end
+
+# check that the hopping IDs to represent by the checkerboard approximation are valid
+function _check_checkerboard_hopping_ids(fpi::FermionPathIntegral, checkerboard_hopping_ids::Vector{Int})
+
+    N_hopping_ids = length(fpi.hopping_slices)
+    for hopping_id in checkerboard_hopping_ids
+        if !(1 <= hopping_id <= N_hopping_ids)
+            throw(ArgumentError("The hopping ID $hopping_id passed in `checkerboard` is not in the range 1:$N_hopping_ids of defined hopping IDs."))
+        end
+    end
+    if !allunique(checkerboard_hopping_ids)
+        throw(ArgumentError("The hopping IDs passed in `checkerboard` must be unique, but $checkerboard_hopping_ids were passed."))
+    end
+
+    return nothing
+end
+
+# record the split of the hoppings into those represented by the checkerboard approximation,
+# given by the hopping IDs `checkerboard_hopping_ids`, and those exponentiated exactly as a dense matrix
+function _set_mixed_hoppings!(fpi::FermionPathIntegral{H,T}, checkerboard_hopping_ids::Vector{Int}) where {H,T}
+
+    (; hopping_slices, neighbor_table, Lτ) = fpi
+
+    # columns of the neighbor table for the hoppings represented by the checkerboard approximation
+    checkerboard_neighbors = Int[]
+    for hopping_id in sort(checkerboard_hopping_ids)
+        append!(checkerboard_neighbors, hopping_slices[hopping_id])
+    end
+
+    # columns of the neighbor table for the remaining hoppings, which are exponentiated as a dense matrix
+    dense_neighbors = setdiff(axes(neighbor_table, 2), checkerboard_neighbors)
+
+    fpi.checkerboard_neighbors = checkerboard_neighbors
+    fpi.t_checkerboard_scratch = zeros(T, length(checkerboard_neighbors))
+    fpi.dense_neighbors = dense_neighbors
+
+    # The dense hoppings last used to calculate the dense exponentiated hopping matrix for each imaginary-time slice,
+    # initialized to NaN so that the dense exponentiated hopping matrices are calculated the first time.
+    fpi.t_dense_cache = fill(T(NaN), length(dense_neighbors), Lτ)
+
+    return nothing
 end
 
 # allocate symmetric propagators with exactly exponentiated hopping matrix
@@ -252,8 +365,8 @@ function _allocate_symmetric_checkerboard_propagators(fpi::FermionPathIntegral{H
     # initialize vector of zero hoppings
     t = zeros(T, Nneighbors)
 
-    # initialize identity checkberoard matrix
-    expnΔτKo2 = CheckerboardMatrix(neighbor_table, t, Δτ/2)
+    # initialize identity checkerboard matrix
+    expnΔτKo2 = CheckerboardMatrix(neighbor_table, t, Δτ/2, Nsites = N)
 
     # iterate of imaginary time slices
     for l in 1:Lτ
@@ -282,8 +395,8 @@ function _allocate_asymmetric_checkerboard_propagators(fpi::FermionPathIntegral{
     # initialize vector of zero hoppings
     t = zeros(T, Nneighbors)
 
-    # initialize identity checkberoard matrix
-    expnΔτK = CheckerboardMatrix(neighbor_table, t, Δτ)
+    # initialize identity checkerboard matrix
+    expnΔτK = CheckerboardMatrix(neighbor_table, t, Δτ, Nsites = N)
 
     # iterate of imaginary time slices
     for l in 1:Lτ
@@ -298,6 +411,60 @@ function _allocate_asymmetric_checkerboard_propagators(fpi::FermionPathIntegral{
     return B
 end
 
+
+# allocate symmetric mixed propagators
+function _allocate_symmetric_mixed_propagators(fpi::FermionPathIntegral{H,T,U,R}) where {H,T,U,R}
+
+    (; Δτ, Lτ, N, neighbor_table, checkerboard_neighbors) = fpi
+
+    # initialize vector of propagators
+    B = SymMixedPropagator{T,U}[]
+
+    # initialize identity checkerboard matrix for the hoppings represented by the checkerboard approximation
+    t = zeros(T, length(checkerboard_neighbors))
+    expnΔτKo2c = CheckerboardMatrix(neighbor_table[:, checkerboard_neighbors], t, Δτ/2, Nsites = N)
+
+    # iterate of imaginary time slices
+    for l in 1:Lτ
+
+        # allocate propagator for current imaginary time slice
+        expmΔτKo2c_l = CheckerboardMatrix(expnΔτKo2c, new_matrix=true)
+        expmΔτKo2d_l = Matrix{T}(I, N, N)
+        exppΔτKo2d_l = Matrix{T}(I, N, N)
+        expmΔτV_l = ones(U, N)
+        B_l = SymMixedPropagator{T,U}(expmΔτV_l, expmΔτKo2c_l, expmΔτKo2d_l, exppΔτKo2d_l)
+        push!(B, B_l)
+    end
+
+    return B
+end
+
+# allocate asymmetric mixed propagators
+function _allocate_asymmetric_mixed_propagators(fpi::FermionPathIntegral{H,T,U,R}) where {H,T,U,R}
+
+    (; Δτ, Lτ, N, neighbor_table, checkerboard_neighbors) = fpi
+
+    # initialize vector of propagators
+    B = AsymMixedPropagator{T,U}[]
+
+    # initialize identity checkerboard matrix for the hoppings represented by the checkerboard approximation
+    t = zeros(T, length(checkerboard_neighbors))
+    expnΔτKc = CheckerboardMatrix(neighbor_table[:, checkerboard_neighbors], t, Δτ, Nsites = N)
+
+    # iterate of imaginary time slices
+    for l in 1:Lτ
+
+        # allocate propagator for current imaginary time slice
+        expmΔτKc_l = CheckerboardMatrix(expnΔτKc, new_matrix=true)
+        expmΔτKd_l = Matrix{T}(I, N, N)
+        exppΔτKd_l = Matrix{T}(I, N, N)
+        expmΔτV_l = ones(U, N)
+        B_l = AsymMixedPropagator{T,U}(expmΔτV_l, expmΔτKc_l, expmΔτKd_l, exppΔτKd_l)
+        push!(B, B_l)
+    end
+
+    return B
+end
 
 @doc raw"""
     calculate_propagators!(
@@ -438,7 +605,7 @@ function _calculate_exp_K!(
     (; expmΔτKo2, exppΔτKo2) = B
     (; Δτ, K, neighbor_table, eigen_ws) = fpi
 
-    # get hopping energeis for imaginary time slice τ=Δτ⋅l
+    # get hopping energies for imaginary time slice τ=Δτ⋅l
     t = @view fpi.t[:,l]
 
     # build the hopping matrix
@@ -460,7 +627,7 @@ function _calculate_exp_K!(
     (; expmΔτK, exppΔτK) = B
     (; Δτ, K, neighbor_table, eigen_ws) = fpi
 
-    # get hopping energeis for imaginary time slice τ=Δτ⋅l
+    # get hopping energies for imaginary time slice τ=Δτ⋅l
     t = @view fpi.t[:,l]
 
     # build the hopping matrix
@@ -482,7 +649,7 @@ function _calculate_exp_K!(
     (; expmΔτKo2) = B
     (; Δτ) = fpi
 
-    # get hopping energeis for imaginary time slice τ=Δτ⋅l
+    # get hopping energies for imaginary time slice τ=Δτ⋅l
     t = @view fpi.t[:,l]
 
     # update checkerboard factorization
@@ -501,11 +668,93 @@ function _calculate_exp_K!(
     (; expmΔτK) = B
     (; Δτ) = fpi
 
-    # get hopping energeis for imaginary time slice τ=Δτ⋅l
+    # get hopping energies for imaginary time slice τ=Δτ⋅l
     t = @view fpi.t[:,l]
 
     # update checkerboard factorization
     Checkerboard.update!(expmΔτK, t, Δτ)
+
+    return nothing
+end
+
+# calculate the mixed exponentiated hopping matrix for imaginary time slice l
+function _calculate_exp_K!(
+    B::SymMixedPropagator{T,U},
+    fpi::FermionPathIntegral{H,T,U},
+    l::Int
+) where {H, T, U}
+
+    (; expmΔτKo2c, expmΔτKo2d, exppΔτKo2d) = B
+    (; Δτ, checkerboard_neighbors, t_checkerboard_scratch) = fpi
+
+    # update checkerboard factorization for the hoppings represented by the checkerboard approximation,
+    # first copying the hoppings into a contiguous vector to avoid dynamic memory allocations
+    @views @. t_checkerboard_scratch = fpi.t[checkerboard_neighbors, l]
+    Checkerboard.update!(expmΔτKo2c, t_checkerboard_scratch, Δτ/2)
+
+    # calculate the dense exponentiated hopping matrices if the dense hoppings changed
+    _calculate_dense_exp_K!(expmΔτKo2d, exppΔτKo2d, fpi, l, Δτ/2)
+
+    return nothing
+end
+
+# calculate the mixed exponentiated hopping matrix for imaginary time slice l
+function _calculate_exp_K!(
+    B::AsymMixedPropagator{T,U},
+    fpi::FermionPathIntegral{H,T,U},
+    l::Int
+) where {H, T, U}
+
+    (; expmΔτKc, expmΔτKd, exppΔτKd) = B
+    (; Δτ, checkerboard_neighbors, t_checkerboard_scratch) = fpi
+
+    # update checkerboard factorization for the hoppings represented by the checkerboard approximation,
+    # first copying the hoppings into a contiguous vector to avoid dynamic memory allocations
+    @views @. t_checkerboard_scratch = fpi.t[checkerboard_neighbors, l]
+    Checkerboard.update!(expmΔτKc, t_checkerboard_scratch, Δτ)
+
+    # calculate the dense exponentiated hopping matrices if the dense hoppings changed
+    _calculate_dense_exp_K!(expmΔτKd, exppΔτKd, fpi, l, Δτ)
+
+    return nothing
+end
+
+# Calculate the dense exponentiated hopping matrices exp(-Δτ′⋅Kd) and exp(+Δτ′⋅Kd) for the part Kd of the hopping matrix
+# for imaginary time slice l that is exponentiated exactly, but only if the dense hoppings changed since they were last calculated.
+function _calculate_dense_exp_K!(
+    expmΔτKd::Matrix{T},
+    exppΔτKd::Matrix{T},
+    fpi::FermionPathIntegral{H,T},
+    l::Int,
+    Δτ′::E
+) where {H, T, E<:AbstractFloat}
+
+    (; K, eigen_ws, neighbor_table, dense_neighbors, t_dense_cache) = fpi
+
+    # current dense hoppings for imaginary time slice l
+    t = @view fpi.t[dense_neighbors, l]
+
+    # dense hoppings used the last time the dense exponentiated hopping matrices were calculated for imaginary time slice l
+    t_cached = @view t_dense_cache[:, l]
+
+    # only recalculate the dense exponentiated hopping matrices if the dense hoppings changed
+    if t != t_cached
+
+        # build the dense part of the hopping matrix, using the pairs of orbitals in the neighbor table connected by the dense hoppings
+        fill!(K, 0)
+        for n in eachindex(dense_neighbors)
+            i = neighbor_table[1, dense_neighbors[n]]
+            j = neighbor_table[2, dense_neighbors[n]]
+            K[j,i] += -t[n]
+            K[i,j] += conj(-t[n])
+        end
+
+        # calculate exponentiated hopping matrices
+        exp!(expmΔτKd, exppΔτKd, K, -Δτ′, workspace = eigen_ws, tol = 1e-9)
+
+        # record the dense hoppings used
+        copyto!(t_cached, t)
+    end
 
     return nothing
 end

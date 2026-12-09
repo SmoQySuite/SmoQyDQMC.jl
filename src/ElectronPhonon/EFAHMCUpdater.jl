@@ -320,7 +320,9 @@ function hmc_update!(
                 electron_phonon_parameters,
                 fermion_greens_calculator_up_alt,
                 fermion_greens_calculator_dn_alt,
-                Bup, Bdn
+                Bup, Bdn,
+                fermion_path_integral_up,
+                fermion_path_integral_dn
             )
 
         # if failed to calculate derivative of fermionic action
@@ -682,7 +684,8 @@ function hmc_update!(
             (logdetG′, sgndetG′, δG″, δθ″) = fermionic_action_derivative!(
                 dSdx, G′, logdetG′, sgndetG′, δG′, δθ,
                 electron_phonon_parameters,
-                fermion_greens_calculator_alt, B
+                fermion_greens_calculator_alt, B,
+                fermion_path_integral
             )
 
             # record max numerical error

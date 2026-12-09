@@ -332,9 +332,9 @@ end
     # against a central finite difference, returning the largest absolute error and
     # the largest absolute value of the finite difference derivative.
     function fermionic_derivative_error(tbp, epp; symmetric, checkerboard, h = 1e-5)
-        (; G, logdetG, sgndetG, B, fgc) = greens_from_scratch(tbp, epp; symmetric, checkerboard)
+        (; G, logdetG, sgndetG, B, fgc, fpi) = greens_from_scratch(tbp, epp; symmetric, checkerboard)
         dSdx = zeros(size(epp.x))
-        SmoQyDQMC.fermionic_action_derivative!(dSdx, G, logdetG, sgndetG, 0.0, 0.0, epp, fgc, B)
+        SmoQyDQMC.fermionic_action_derivative!(dSdx, G, logdetG, sgndetG, 0.0, 0.0, epp, fgc, B, fpi)
         dSdx_fd = zeros(size(epp.x))
         for i in eachindex(epp.x)
             x0 = epp.x[i]
