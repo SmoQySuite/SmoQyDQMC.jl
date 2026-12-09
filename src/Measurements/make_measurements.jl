@@ -798,6 +798,229 @@ function make_local_measurements!(
     return nothing
 end
 
+#################################################
+## MEASURE A CORRELATION FUNCTION FOR ONE PAIR ##
+#################################################
+
+# Return the hopping amplitudes associated with the hopping ID `hopping_id` on imaginary time slice `l`,
+# reshaped into an array with the dimensions of the lattice, so that it can be indexed by unit cell.
+function _hopping_array(
+    fermion_path_integral::FermionPathIntegral,
+    tight_binding_parameters::TightBindingParameters,
+    hopping_id::Int, l::Int, lattice::Lattice
+)
+
+    (; hopping_slices) = tight_binding_parameters
+    t = fermion_path_integral.t
+    t_l = @view t[hopping_slices[hopping_id], l]
+    t_l′ = reshape(t_l, lattice.L...)
+
+    return t_l′
+end
+
+# Return the bond associated with the hopping ID `hopping_id`.
+function _hopping_bond(
+    tight_binding_parameters::TightBindingParameters,
+    hopping_id::Int, bonds::Vector{Bond{D}}
+) where {D}
+
+    bond_id = tight_binding_parameters.bond_ids[hopping_id]
+    bond = bonds[bond_id]
+
+    return bond
+end
+
+# Add `scale` times the correlation function `correlation` for the ID pair `pair = (ν, η)`
+# at imaginary time τ = l⋅Δτ to the array `out`, where the operator at τ is labeled by
+# η = pair[2] and the operator at time zero is labeled by ν = pair[1]. Equal-time correlations
+# correspond to l = 0, with G(τ,0) = G(τ,τ) = G(0,0) and G(0,τ) = G(0,0) - I.
+# The current operators at τ and time zero use the hopping amplitudes on imaginary time slices
+# mod1(l,Lτ) and Lτ respectively, with the hopping amplitudes of the corresponding spin species.
+function _measure_correlation!(
+    out::AbstractArray{Complex{E}},
+    correlation::String,
+    pair::NTuple{2,Int},
+    scale::Number,
+    l::Int,
+    Gup::AbstractMatrix{T}, Gup_ττ::AbstractMatrix{T}, Gup_τ0::AbstractMatrix{T}, Gup_0τ::AbstractMatrix{T},
+    Gdn::AbstractMatrix{T}, Gdn_ττ::AbstractMatrix{T}, Gdn_τ0::AbstractMatrix{T}, Gdn_0τ::AbstractMatrix{T},
+    model_geometry::ModelGeometry{D,E,N},
+    tight_binding_parameters_up::TightBindingParameters,
+    tight_binding_parameters_dn::TightBindingParameters,
+    fermion_path_integral_up::FermionPathIntegral{T},
+    fermion_path_integral_dn::FermionPathIntegral{T}
+) where {T<:Number, E<:AbstractFloat, D, N}
+
+    unit_cell = model_geometry.unit_cell::UnitCell{D,E,N}
+    lattice = model_geometry.lattice::Lattice{D}
+    bonds = model_geometry.bonds::Vector{Bond{D}}
+
+    # IDs of the operators at imaginary time τ and time zero
+    η = pair[2]
+    ν = pair[1]
+
+    if correlation == "greens"
+
+        # spin-averaged G(τ,0)
+        greens!(out, η, ν, unit_cell, lattice, Gup_τ0, scale/2)
+        greens!(out, η, ν, unit_cell, lattice, Gdn_τ0, scale/2)
+
+    elseif correlation == "greens_up"
+
+        greens!(out, η, ν, unit_cell, lattice, Gup_τ0, scale)
+
+    elseif correlation == "greens_dn"
+
+        greens!(out, η, ν, unit_cell, lattice, Gdn_τ0, scale)
+
+    elseif correlation == "greens_tautau"
+
+        # spin-averaged G(τ,τ)
+        greens!(out, η, ν, unit_cell, lattice, Gup_ττ, scale/2)
+        greens!(out, η, ν, unit_cell, lattice, Gdn_ττ, scale/2)
+
+    elseif correlation == "greens_tautau_up"
+
+        greens!(out, η, ν, unit_cell, lattice, Gup_ττ, scale)
+
+    elseif correlation == "greens_tautau_dn"
+
+        greens!(out, η, ν, unit_cell, lattice, Gdn_ττ, scale)
+
+    elseif correlation == "density_upup"
+
+        density_correlation!(out, η, ν, unit_cell, lattice,
+                             Gup_τ0, Gup_0τ, Gup_ττ, Gup, +1, +1, scale)
+
+    elseif correlation == "density_dndn"
+
+        density_correlation!(out, η, ν, unit_cell, lattice,
+                             Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, -1, -1, scale)
+
+    elseif correlation == "density_updn"
+
+        density_correlation!(out, η, ν, unit_cell, lattice,
+                             Gup_τ0, Gup_0τ, Gup_ττ, Gdn, +1, -1, scale)
+
+    elseif correlation == "density_dnup"
+
+        density_correlation!(out, η, ν, unit_cell, lattice,
+                             Gdn_τ0, Gdn_0τ, Gdn_ττ, Gup, -1, +1, scale)
+
+    elseif correlation == "density"
+
+        density_correlation!(out, η, ν, unit_cell, lattice,
+                             Gup_τ0, Gup_0τ, Gup_ττ, Gup, Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, scale)
+
+    elseif correlation == "pair"
+
+        pair_correlation!(out, bonds[η], bonds[ν], unit_cell, lattice,
+                          Gup_τ0, Gdn_τ0, scale)
+
+    elseif correlation == "spin_x"
+
+        spin_x_correlation!(out, η, ν, unit_cell, lattice,
+                            Gup_τ0, Gup_0τ, Gdn_τ0, Gdn_0τ, scale)
+
+    elseif correlation == "spin_z"
+
+        spin_z_correlation!(out, η, ν, unit_cell, lattice,
+                            Gup_τ0, Gup_0τ, Gup_ττ, Gup, Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, scale)
+
+    elseif correlation == "bond_upup"
+
+        bond_correlation!(out, bonds[η], bonds[ν], unit_cell, lattice,
+                          Gup_τ0, Gup_0τ, Gup_ττ, Gup, +1, +1, scale)
+
+    elseif correlation == "bond_dndn"
+
+        bond_correlation!(out, bonds[η], bonds[ν], unit_cell, lattice,
+                          Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, -1, -1, scale)
+
+    elseif correlation == "bond_updn"
+
+        bond_correlation!(out, bonds[η], bonds[ν], unit_cell, lattice,
+                          Gup_τ0, Gup_0τ, Gup_ττ, Gdn, +1, -1, scale)
+
+    elseif correlation == "bond_dnup"
+
+        bond_correlation!(out, bonds[η], bonds[ν], unit_cell, lattice,
+                          Gdn_τ0, Gdn_0τ, Gdn_ττ, Gup, -1, +1, scale)
+
+    elseif correlation == "bond"
+
+        bond_correlation!(out, bonds[η], bonds[ν], unit_cell, lattice,
+                          Gup_τ0, Gup_0τ, Gup_ττ, Gup, Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, scale)
+
+    elseif startswith(correlation, "current")
+
+        # the current correlations "current", "current_upup", "current_dndn", "current_updn" and "current_dnup"
+
+        # imaginary time slices of the hopping amplitudes for the current operators at τ and time zero
+        Lτ = fermion_path_integral_up.Lτ::Int
+        l_τ = mod1(l, Lτ)
+        l_0 = Lτ
+
+        # bonds associated with the current operators at τ and time zero
+        bond_τ = _hopping_bond(tight_binding_parameters_up, η, bonds)
+        bond_0 = _hopping_bond(tight_binding_parameters_up, ν, bonds)
+
+        if correlation == "current_upup"
+
+            # spin-up hopping amplitudes for both current operators
+            tup_τ = _hopping_array(fermion_path_integral_up, tight_binding_parameters_up, η, l_τ, lattice)
+            tup_0 = _hopping_array(fermion_path_integral_up, tight_binding_parameters_up, ν, l_0, lattice)
+            current_correlation!(out, bond_τ, bond_0, tup_τ, tup_0, unit_cell, lattice,
+                                 Gup_τ0, Gup_0τ, Gup_ττ, Gup, +1, +1, scale)
+
+        elseif correlation == "current_dndn"
+
+            # spin-down hopping amplitudes for both current operators
+            tdn_τ = _hopping_array(fermion_path_integral_dn, tight_binding_parameters_dn, η, l_τ, lattice)
+            tdn_0 = _hopping_array(fermion_path_integral_dn, tight_binding_parameters_dn, ν, l_0, lattice)
+            current_correlation!(out, bond_τ, bond_0, tdn_τ, tdn_0, unit_cell, lattice,
+                                 Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, -1, -1, scale)
+
+        elseif correlation == "current_updn"
+
+            # spin-up current operator at τ and spin-down current operator at time zero
+            tup_τ = _hopping_array(fermion_path_integral_up, tight_binding_parameters_up, η, l_τ, lattice)
+            tdn_0 = _hopping_array(fermion_path_integral_dn, tight_binding_parameters_dn, ν, l_0, lattice)
+            current_correlation!(out, bond_τ, bond_0, tup_τ, tdn_0, unit_cell, lattice,
+                                 Gup_τ0, Gup_0τ, Gup_ττ, Gdn, +1, -1, scale)
+
+        elseif correlation == "current_dnup"
+
+            # spin-down current operator at τ and spin-up current operator at time zero
+            tdn_τ = _hopping_array(fermion_path_integral_dn, tight_binding_parameters_dn, η, l_τ, lattice)
+            tup_0 = _hopping_array(fermion_path_integral_up, tight_binding_parameters_up, ν, l_0, lattice)
+            current_correlation!(out, bond_τ, bond_0, tdn_τ, tup_0, unit_cell, lattice,
+                                 Gdn_τ0, Gdn_0τ, Gdn_ττ, Gup, -1, +1, scale)
+
+        elseif correlation == "current"
+
+            # spin-up and spin-down hopping amplitudes for both current operators
+            tup_τ = _hopping_array(fermion_path_integral_up, tight_binding_parameters_up, η, l_τ, lattice)
+            tup_0 = _hopping_array(fermion_path_integral_up, tight_binding_parameters_up, ν, l_0, lattice)
+            tdn_τ = _hopping_array(fermion_path_integral_dn, tight_binding_parameters_dn, η, l_τ, lattice)
+            tdn_0 = _hopping_array(fermion_path_integral_dn, tight_binding_parameters_dn, ν, l_0, lattice)
+            current_correlation!(out, bond_τ, bond_0, tup_τ, tup_0, tdn_τ, tdn_0, unit_cell, lattice,
+                                 Gup_τ0, Gup_0τ, Gup_ττ, Gup, Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, scale)
+
+        else
+
+            throw(ArgumentError("\"$correlation\" is not a supported electronic correlation measurement."))
+        end
+
+    else
+
+        throw(ArgumentError("\"$correlation\" is not a supported electronic correlation measurement."))
+    end
+
+    return nothing
+end
+
+
 #######################################################
 ## MAKE EQUAL-TIME CORRELATION FUNCTION MEASUREMENTS ##
 #######################################################
@@ -814,306 +1037,30 @@ function make_equaltime_measurements!(
     fermion_path_integral_dn::FermionPathIntegral{T}
 ) where {T<:Number, E<:AbstractFloat, D, N}
 
-    Lτ = fermion_path_integral_up.Lτ::Int
-    unit_cell = model_geometry.unit_cell::UnitCell{D,E,N}
-    lattice = model_geometry.lattice::Lattice{D}
-    bonds = model_geometry.bonds::Vector{Bond{D}}
-
     # note that for equal-time measurements:
     # Gup_τ0 = Gup and Gdn_τ0 = Gdn
     # Gup_ττ = Gup and Gdn_ττ = Gdn
     # Gup_0τ = Gup-I and Gdn_0τ = Gdn-I
+    # so equal-time measurements correspond to time-displaced measurements with l = 0
+    l = 0
 
     # iterate over equal-time correlation function getting measured
     for correlation in keys(equaltime_correlations)
-        
-        correlation_container = equaltime_correlations[correlation]::CorrelationContainer{D,E}
-        id_pairs = correlation_container.id_pairs::Vector{NTuple{2,Int}}
-        correlations = correlation_container.correlations::Vector{Array{Complex{E}, D}}
 
-        if correlation == "greens"
+        # phonon green's function measurements are made separately
+        if correlation != "phonon_greens"
 
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                greens!(correlations[i], pair[2], pair[1], unit_cell, lattice, Gup_τ0, sgn/2)
-                greens!(correlations[i], pair[2], pair[1], unit_cell, lattice, Gdn_τ0, sgn/2)
-            end
-
-        elseif correlation == "greens_up"
+            correlation_container = equaltime_correlations[correlation]::CorrelationContainer{D,E}
+            id_pairs = correlation_container.id_pairs::Vector{NTuple{2,Int}}
+            correlations = correlation_container.correlations::Vector{Array{Complex{E}, D}}
 
             for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                greens!(correlations[i], pair[2], pair[1], unit_cell, lattice, Gup_τ0, sgn)
-            end
-
-        elseif correlation == "greens_dn"
-
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                greens!(correlations[i], pair[2], pair[1], unit_cell, lattice, Gdn_τ0, sgn)
-            end
-
-        elseif correlation == "greens_tautau"
-
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                greens!(correlations[i], pair[2], pair[1], unit_cell, lattice, Gup_τ0, sgn/2)
-                greens!(correlations[i], pair[2], pair[1], unit_cell, lattice, Gdn_τ0, sgn/2)
-            end
-
-        elseif correlation == "greens_tautau_up"
-
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                greens!(correlations[i], pair[2], pair[1], unit_cell, lattice, Gup_τ0, sgn)
-            end
-
-        elseif correlation == "greens_tautau_dn"
-
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                greens!(correlations[i], pair[2], pair[1], unit_cell, lattice, Gdn_τ0, sgn)
-            end    
-
-        elseif correlation == "density_upup"
-
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                density_correlation!(correlations[i], pair[2], pair[1], unit_cell, lattice,
-                                     Gup_τ0, Gup_0τ, Gup_ττ, Gup, +1, +1, sgn)
-            end
-
-        elseif correlation == "density_dndn"
-
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                density_correlation!(correlations[i], pair[2], pair[1], unit_cell, lattice,
-                                     Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, -1, -1, sgn)
-            end
-
-        elseif correlation == "density_updn"
-
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                density_correlation!(correlations[i], pair[2], pair[1], unit_cell, lattice,
-                                     Gup_τ0, Gup_0τ, Gup_ττ, Gdn, +1, -1, sgn)
-            end
-
-        elseif correlation == "density_dnup"
-
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                density_correlation!(correlations[i], pair[2], pair[1], unit_cell, lattice,
-                                     Gdn_τ0, Gdn_0τ, Gdn_ττ, Gup, -1, +1, sgn)
-            end
-
-        elseif correlation == "density"
-
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                density_correlation!(correlations[i], pair[2], pair[1], unit_cell, lattice,
-                                     Gup_τ0, Gup_0τ, Gup_ττ, Gup, Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, sgn)
-            end
-
-        elseif correlation == "pair"
-
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                pair_correlation!(correlations[i], bonds[pair[2]], bonds[pair[1]], unit_cell, lattice,
-                                  Gup_τ0, Gdn_τ0, sgn)
-            end
-
-        elseif correlation == "spin_x"
-
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                spin_x_correlation!(correlations[i], pair[2], pair[1], unit_cell, lattice,
-                                    Gup_τ0, Gup_0τ, Gdn_τ0, Gdn_0τ, sgn)
-            end
-
-        elseif correlation == "spin_z"
-
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                spin_z_correlation!(correlations[i], pair[2], pair[1], unit_cell, lattice,
-                                    Gup_τ0, Gup_0τ, Gup_ττ, Gup, Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, sgn)
-            end
-
-        elseif correlation == "bond_upup"
-
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                bond_correlation!(correlations[i], bonds[pair[2]], bonds[pair[1]], unit_cell, lattice,
-                                  Gup_τ0, Gup_0τ, Gup_ττ, Gup, +1, +1, sgn)
-            end
-
-        elseif correlation == "bond_dndn"
-
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                bond_correlation!(correlations[i], bonds[pair[2]], bonds[pair[1]], unit_cell, lattice,
-                                  Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, -1, -1, sgn)
-            end
-
-        elseif correlation == "bond_updn"
-
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                bond_correlation!(correlations[i], bonds[pair[2]], bonds[pair[1]], unit_cell, lattice,
-                                  Gup_τ0, Gup_0τ, Gup_ττ, Gdn, +1, -1, sgn)
-            end
-
-        elseif correlation == "bond_dnup"
-
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                bond_correlation!(correlations[i], bonds[pair[2]], bonds[pair[1]], unit_cell, lattice,
-                                  Gdn_τ0, Gdn_0τ, Gdn_ττ, Gup, -1, +1, sgn)
-            end
-
-        elseif correlation == "bond"
-
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                bond_correlation!(correlations[i], bonds[pair[2]], bonds[pair[1]], unit_cell, lattice,
-                                  Gup_τ0, Gup_0τ, Gup_ττ, Gup, Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, sgn)
-            end
-
-        elseif correlation == "current_upup"
-
-            (; bond_ids, hopping_slices) = tight_binding_parameters_up
-            tup = fermion_path_integral_up.t
-
-            for i in eachindex(id_pairs)
-                # get the hopping IDs associated with current operators
-                id_pair = id_pairs[i]
-                hopping_id_0 = id_pair[1]
-                hopping_id_1 = id_pair[2]
-                # get the bond IDs associated with the hopping IDs
-                bond_id_0 = bond_ids[hopping_id_0]
-                bond_id_1 = bond_ids[hopping_id_1]
-                # get the bond definitions
-                bond_0 = bonds[bond_id_0]
-                bond_1 = bonds[bond_id_1]
-                # get the effective hopping amplitudes for each of the two hopping ID's in question
-                tup0 = @view tup[hopping_slices[hopping_id_0], Lτ]
-                tup0′ = reshape(tup0, lattice.L...)
-                tup1 = @view tup[hopping_slices[hopping_id_1], Lτ]
-                tup1′ = reshape(tup1, lattice.L...)
-                # measure the current-current correlation
-                current_correlation!(correlations[i], bond_1, bond_0, tup1′, tup0′, unit_cell, lattice,
-                                     Gup_τ0, Gup_0τ, Gup_ττ, Gup, +1, +1, sgn)
-            end
-
-        elseif correlation == "current_dndn"
-
-            (; bond_ids, hopping_slices) = tight_binding_parameters_dn
-            tdn = fermion_path_integral_dn.t
-
-            for i in eachindex(id_pairs)
-                # get the hopping IDs associated with current operators
-                id_pair = id_pairs[i]
-                hopping_id_0 = id_pair[1]
-                hopping_id_1 = id_pair[2]
-                # get the bond IDs associated with the hopping IDs
-                bond_id_0 = bond_ids[hopping_id_0]
-                bond_id_1 = bond_ids[hopping_id_1]
-                # get the bond definitions
-                bond_0 = bonds[bond_id_0]
-                bond_1 = bonds[bond_id_1]
-                # get the effective hopping amplitudes for each of the two hopping ID's in question
-                tdn0 = @view tdn[hopping_slices[hopping_id_0], Lτ]
-                tdn0′ = reshape(tdn0, lattice.L...)
-                tdn1 = @view tdn[hopping_slices[hopping_id_1], Lτ]
-                tdn1′ = reshape(tdn1, lattice.L...)
-                # measure the current-current correlation
-                current_correlation!(correlations[i], bond_1, bond_0, tdn1′, tdn0′, unit_cell, lattice,
-                                     Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, -1, -1, sgn)
-            end
-
-        elseif correlation == "current_updn"
-
-            (; bond_ids, hopping_slices) = tight_binding_parameters_up
-            tup = fermion_path_integral_up.t
-            tdn = fermion_path_integral_dn.t
-
-            for i in eachindex(id_pairs)
-                # get the hopping IDs associated with current operators
-                id_pair = id_pairs[i]
-                hopping_id_0 = id_pair[1]
-                hopping_id_1 = id_pair[2]
-                # get the bond IDs associated with the hopping IDs
-                bond_id_0 = bond_ids[hopping_id_0]
-                bond_id_1 = bond_ids[hopping_id_1]
-                # get the bond definitions
-                bond_0 = bonds[bond_id_0]
-                bond_1 = bonds[bond_id_1]
-                # get the effective hopping amplitudes for each of the two hopping ID's in question
-                tup1 = @view tup[hopping_slices[hopping_id_1], Lτ]
-                tup1′ = reshape(tup1, lattice.L...)
-                tdn0 = @view tdn[hopping_slices[hopping_id_0], Lτ]
-                tdn0′ = reshape(tdn0, lattice.L...)
-                # measure the current-current correlation
-                current_correlation!(correlations[i], bond_1, bond_0, tup1′, tdn0′, unit_cell, lattice,
-                                    Gup_τ0, Gup_0τ, Gup_ττ, Gdn, +1, -1, sgn)
-            end
-
-        elseif correlation == "current_dnup"
-
-            (; bond_ids, hopping_slices) = tight_binding_parameters_up
-            tup = fermion_path_integral_up.t
-            tdn = fermion_path_integral_dn.t
-
-            for i in eachindex(id_pairs)
-                # get the hopping IDs associated with current operators
-                id_pair = id_pairs[i]
-                hopping_id_0 = id_pair[1]
-                hopping_id_1 = id_pair[2]
-                # get the bond IDs associated with the hopping IDs
-                bond_id_0 = bond_ids[hopping_id_0]
-                bond_id_1 = bond_ids[hopping_id_1]
-                # get the bond definitions
-                bond_0 = bonds[bond_id_0]
-                bond_1 = bonds[bond_id_1]
-                # get the effective hopping amplitudes for each of the two hopping ID's in question
-                tup0 = @view tup[hopping_slices[hopping_id_0], Lτ]
-                tup0′ = reshape(tup0, lattice.L...)
-                tdn1 = @view tdn[hopping_slices[hopping_id_1], Lτ]
-                tdn1′ = reshape(tdn1, lattice.L...)
-                # measure the current-current correlation
-                current_correlation!(correlations[i], bond_1, bond_0, tdn1′, tup0′, unit_cell, lattice,
-                                     Gdn_τ0, Gdn_0τ, Gdn_ττ, Gup, -1, +1, sgn)
-            end
-
-        elseif correlation == "current"
-
-            (; bond_ids, hopping_slices) = tight_binding_parameters_up
-            tup = fermion_path_integral_up.t
-            tdn = fermion_path_integral_dn.t
-
-            for i in eachindex(id_pairs)
-                # get the hopping IDs associated with current operators
-                id_pair = id_pairs[i]
-                hopping_id_0 = id_pair[1]
-                hopping_id_1 = id_pair[2]
-                # get the bond IDs associated with the hopping IDs
-                bond_id_0 = bond_ids[hopping_id_0]
-                bond_id_1 = bond_ids[hopping_id_1]
-                # get the bond definitions
-                bond_0 = bonds[bond_id_0]
-                bond_1 = bonds[bond_id_1]
-                # get the effective hopping amplitudes for each of the two hopping ID's in question
-                tup0 = @view tup[hopping_slices[hopping_id_0], Lτ]
-                tup0′ = reshape(tup0, lattice.L...)
-                tup1 = @view tup[hopping_slices[hopping_id_1], Lτ]
-                tup1′ = reshape(tup1, lattice.L...)
-                tdn0 = @view tdn[hopping_slices[hopping_id_0], Lτ]
-                tdn0′ = reshape(tdn0, lattice.L...)
-                tdn1 = @view tdn[hopping_slices[hopping_id_1], Lτ]
-                tdn1′ = reshape(tdn1, lattice.L...)
-                # measure the current-current correlation
-                current_correlation!(correlations[i], bond_1, bond_0, tup1′, tup0′, tdn1′, tdn0′, unit_cell, lattice,
-                                     Gup_τ0, Gup_0τ, Gup_ττ, Gup, Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, sgn)
+                _measure_correlation!(
+                    correlations[i], correlation, id_pairs[i], sgn, l,
+                    Gup, Gup_ττ, Gup_τ0, Gup_0τ, Gdn, Gdn_ττ, Gdn_τ0, Gdn_0τ,
+                    model_geometry, tight_binding_parameters_up, tight_binding_parameters_dn,
+                    fermion_path_integral_up, fermion_path_integral_dn
+                )
             end
         end
     end
@@ -1140,464 +1087,39 @@ function make_equaltime_composite_measurements!(
     pfft!::F
 ) where {T<:Number, E<:AbstractFloat, F<:AbstractFFTs.Plan, D, N}
 
-    Lτ = fermion_path_integral_up.Lτ::Int
     unit_cell = model_geometry.unit_cell::UnitCell{D,E,N}
     lattice = model_geometry.lattice::Lattice{D}
-    bonds = model_geometry.bonds::Vector{Bond{D}}
 
-    # note that for equal-time measurements:
-    # Gup_τ0 = Gup and Gdn_τ0 = Gdn
-    # Gup_ττ = Gup and Gdn_ττ = Gdn
-    # Gup_0τ = Gup-I and Gdn_0τ = Gdn-I
+    # equal-time measurements correspond to time-displaced measurements with l = 0
+    l = 0
 
-    # iterate over equal-time correlation function getting measured
+    # iterate over equal-time composite correlation function getting measured
     for name in keys(equaltime_composite_correlations)
-        
+
         correlation_container = equaltime_composite_correlations[name]::CompositeCorrelationContainer{D,D,E}
         correlation = correlation_container.correlation
-        id_pairs = correlation_container.id_pairs::Vector{NTuple{2,Int}}
-        coefficients = correlation_container.coefficients::Vector{Complex{E}}
-        correlations = correlation_container.correlations::Array{Complex{E}, D}
-        structure_factors = correlation_container.structure_factors::Array{Complex{E}, D}
-        displacement_vecs = correlation_container.displacement_vecs::Vector{SVector{D,E}}
 
-        if correlation == "greens"
+        # phonon green's function measurements are made separately
+        if correlation != "phonon_greens"
 
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                greens!(tmp, id_pair[2], id_pair[1], unit_cell, lattice, Gup_τ0, coef*sgn/2)
-                greens!(tmp, id_pair[2], id_pair[1], unit_cell, lattice, Gdn_τ0, coef*sgn/2)
-                @. correlations += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factors += tmp
-            end
-
-        elseif correlation == "greens_up"
+            id_pairs = correlation_container.id_pairs::Vector{NTuple{2,Int}}
+            coefficients = correlation_container.coefficients::Vector{Complex{E}}
+            correlations = correlation_container.correlations::Array{Complex{E}, D}
+            structure_factors = correlation_container.structure_factors::Array{Complex{E}, D}
+            displacement_vecs = correlation_container.displacement_vecs::Vector{SVector{D,E}}
 
             for i in eachindex(id_pairs)
+                # measure the term in the composite correlation for the current ID pair
                 fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                greens!(tmp, id_pair[2], id_pair[1], unit_cell, lattice, Gup_τ0, coef*sgn)
-                @. correlations += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factors += tmp
-            end
-
-        elseif correlation == "greens_dn"
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                greens!(tmp, id_pair[2], id_pair[1], unit_cell, lattice, Gdn_τ0, coef*sgn)
-                @. correlations += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factors += tmp
-            end
-
-        elseif correlation == "greens_tautau"
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                greens!(tmp, id_pair[2], id_pair[1], unit_cell, lattice, Gup_τ0, coef*sgn/2)
-                greens!(tmp, id_pair[2], id_pair[1], unit_cell, lattice, Gdn_τ0, coef*sgn/2)
-                @. correlations += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factors += tmp
-            end
-
-        elseif correlation == "greens_tautau_up"
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                greens!(tmp, id_pair[2], id_pair[1], unit_cell, lattice, Gup_τ0, coef*sgn)
-                @. correlations += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factors += tmp
-            end
-
-        elseif correlation == "greens_tautau_dn"
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                greens!(tmp, id_pair[2], id_pair[1], unit_cell, lattice, Gdn_τ0, coef*sgn)
-                @. correlations += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factors += tmp
-            end    
-
-        elseif correlation == "density_upup"
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                density_correlation!(
-                    tmp, id_pair[2], id_pair[1], unit_cell, lattice,
-                    Gup_τ0, Gup_0τ, Gup_ττ, Gup, +1, +1, coef*sgn
+                _measure_correlation!(
+                    tmp, correlation, id_pairs[i], coefficients[i]*sgn, l,
+                    Gup, Gup_ττ, Gup_τ0, Gup_0τ, Gdn, Gdn_ττ, Gdn_τ0, Gdn_0τ,
+                    model_geometry, tight_binding_parameters_up, tight_binding_parameters_dn,
+                    fermion_path_integral_up, fermion_path_integral_dn
                 )
+                # record the term in position space
                 @. correlations += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factors += tmp
-            end
-
-        elseif correlation == "density_dndn"
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                density_correlation!(
-                    tmp, id_pair[2], id_pair[1], unit_cell, lattice,
-                    Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, -1, -1, coef*sgn
-                )
-                @. correlations += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factors += tmp
-            end
-
-        elseif correlation == "density_updn"
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                density_correlation!(
-                    tmp, id_pair[2], id_pair[1], unit_cell, lattice,
-                    Gup_τ0, Gup_0τ, Gup_ττ, Gdn, +1, -1, coef*sgn
-                )
-                @. correlations += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factors += tmp
-            end
-
-        elseif correlation == "density_dnup"
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                density_correlation!(
-                    tmp, id_pair[2], id_pair[1], unit_cell, lattice,
-                    Gdn_τ0, Gdn_0τ, Gdn_ττ, Gup, -1, +1, coef*sgn
-                )
-                @. correlations += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factors += tmp
-            end
-
-        elseif correlation == "density"
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                density_correlation!(
-                    tmp, id_pair[2], id_pair[1], unit_cell, lattice,
-                    Gup_τ0, Gup_0τ, Gup_ττ, Gup, Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, coef*sgn
-                )
-                @. correlations += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factors += tmp
-            end
-
-        elseif correlation == "pair"
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                pair_correlation!(
-                    tmp, bonds[id_pair[2]], bonds[id_pair[1]], unit_cell, lattice,
-                    Gup_τ0, Gdn_τ0, coef*sgn
-                )
-                @. correlations += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factors += tmp
-            end
-
-        elseif correlation == "spin_x"
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                spin_x_correlation!(
-                    tmp, id_pair[2], id_pair[1], unit_cell, lattice,
-                    Gup_τ0, Gup_0τ, Gdn_τ0, Gdn_0τ, coef*sgn
-                )
-                @. correlations += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factors += tmp
-            end
-
-        elseif correlation == "spin_z"
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                spin_z_correlation!(
-                    tmp, id_pair[2], id_pair[1], unit_cell, lattice,
-                    Gup_τ0, Gup_0τ, Gup_ττ, Gup, Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, coef*sgn
-                )
-                @. correlations += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factors += tmp
-            end
-
-        elseif correlation == "bond_upup"
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                bond_correlation!(
-                    tmp, bonds[id_pair[2]], bonds[id_pair[1]], unit_cell, lattice,
-                    Gup_τ0, Gup_0τ, Gup_ττ, Gup, +1, +1, coef*sgn
-                )
-                @. correlations += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factors += tmp
-            end
-
-        elseif correlation == "bond_dndn"
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                bond_correlation!(
-                    tmp, bonds[id_pair[2]], bonds[id_pair[1]], unit_cell, lattice,
-                    Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, -1, -1, coef*sgn
-                )
-                @. correlations += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factors += tmp
-            end
-
-        elseif correlation == "bond_updn"
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                bond_correlation!(
-                    tmp, bonds[id_pair[2]], bonds[id_pair[1]], unit_cell, lattice,
-                    Gup_τ0, Gup_0τ, Gup_ττ, Gdn, +1, -1, coef*sgn
-                )
-                @. correlations += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factors += tmp
-            end
-
-        elseif correlation == "bond_dnup"
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                bond_correlation!(
-                    tmp, bonds[id_pair[2]], bonds[id_pair[1]], unit_cell, lattice,
-                    Gdn_τ0, Gdn_0τ, Gdn_ττ, Gup, -1, +1, coef*sgn
-                )
-                @. correlations += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factors += tmp
-            end
-
-        elseif correlation == "bond"
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                bond_correlation!(
-                    tmp, bonds[id_pair[2]], bonds[id_pair[1]], unit_cell, lattice,
-                    Gup_τ0, Gup_0τ, Gup_ττ, Gup, Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, coef*sgn
-                )
-                @. correlations += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factors += tmp
-            end
-
-        elseif correlation == "current_upup"
-
-            (; bond_ids, hopping_slices) = tight_binding_parameters_up
-            tup = fermion_path_integral_up.t
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                # get the hopping IDs associated with current operators
-                hopping_id_0 = id_pair[1]
-                hopping_id_1 = id_pair[2]
-                # get the bond IDs associated with the hopping IDs
-                bond_id_0 = bond_ids[hopping_id_0]
-                bond_id_1 = bond_ids[hopping_id_1]
-                # get the bond definitions
-                bond_0 = bonds[bond_id_0]
-                bond_1 = bonds[bond_id_1]
-                # get the effective hopping amplitudes for each of the two hopping ID's in question
-                tup0 = @view tup[hopping_slices[hopping_id_0], Lτ]
-                tup0′ = reshape(tup0, lattice.L...)
-                tup1 = @view tup[hopping_slices[hopping_id_1], Lτ]
-                tup1′ = reshape(tup1, lattice.L...)
-                # measure the current-current correlation
-                current_correlation!(
-                    tmp, bond_1, bond_0, tup1′, tup0′, unit_cell, lattice,
-                    Gup_τ0, Gup_0τ, Gup_ττ, Gup, +1, +1, coef*sgn
-                )
-                @. correlations += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factors += tmp
-            end
-
-        elseif correlation == "current_dndn"
-
-            (; bond_ids, hopping_slices) = tight_binding_parameters_dn
-            tdn = fermion_path_integral_dn.t
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                # get the hopping IDs associated with current operators
-                hopping_id_0 = id_pair[1]
-                hopping_id_1 = id_pair[2]
-                # get the bond IDs associated with the hopping IDs
-                bond_id_0 = bond_ids[hopping_id_0]
-                bond_id_1 = bond_ids[hopping_id_1]
-                # get the bond definitions
-                bond_0 = bonds[bond_id_0]
-                bond_1 = bonds[bond_id_1]
-                # get the effective hopping amplitudes for each of the two hopping ID's in question
-                tdn0 = @view tdn[hopping_slices[hopping_id_0], Lτ]
-                tdn0′ = reshape(tdn0, lattice.L...)
-                tdn1 = @view tdn[hopping_slices[hopping_id_1], Lτ]
-                tdn1′ = reshape(tdn1, lattice.L...)
-                # measure the current-current correlation
-                current_correlation!(
-                    tmp, bond_1, bond_0, tdn1′, tdn0′, unit_cell, lattice,
-                    Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, -1, -1, coef*sgn
-                )
-                @. correlations += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factors += tmp
-            end
-
-        elseif correlation == "current_updn"
-
-            (; bond_ids, hopping_slices) = tight_binding_parameters_up
-            tup = fermion_path_integral_up.t
-            tdn = fermion_path_integral_dn.t
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                # get the hopping IDs associated with current operators
-                hopping_id_0 = id_pair[1]
-                hopping_id_1 = id_pair[2]
-                # get the bond IDs associated with the hopping IDs
-                bond_id_0 = bond_ids[hopping_id_0]
-                bond_id_1 = bond_ids[hopping_id_1]
-                # get the bond definitions
-                bond_0 = bonds[bond_id_0]
-                bond_1 = bonds[bond_id_1]
-                # get the effective hopping amplitudes for each of the two hopping ID's in question
-                tdn0 = @view tdn[hopping_slices[hopping_id_0], Lτ]
-                tdn0′ = reshape(tdn0, lattice.L...)
-                tup1 = @view tup[hopping_slices[hopping_id_1], Lτ]
-                tup1′ = reshape(tup1, lattice.L...)
-                # measure the current-current correlation
-                current_correlation!(
-                    tmp, bond_1, bond_0, tup1′, tdn0′, unit_cell, lattice,
-                    Gup_τ0, Gup_0τ, Gup_ττ, Gdn, +1, -1, coef*sgn
-                )
-                @. correlations += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factors += tmp
-            end
-
-        elseif correlation == "current_dnup"
-
-            (; bond_ids, hopping_slices) = tight_binding_parameters_up
-            tup = fermion_path_integral_up.t
-            tdn = fermion_path_integral_dn.t
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                # get the hopping IDs associated with current operators
-                hopping_id_0 = id_pair[1]
-                hopping_id_1 = id_pair[2]
-                # get the bond IDs associated with the hopping IDs
-                bond_id_0 = bond_ids[hopping_id_0]
-                bond_id_1 = bond_ids[hopping_id_1]
-                # get the bond definitions
-                bond_0 = bonds[bond_id_0]
-                bond_1 = bonds[bond_id_1]
-                # get the effective hopping amplitudes for each of the two hopping ID's in question
-                tup0 = @view tup[hopping_slices[hopping_id_0], Lτ]
-                tup0′ = reshape(tup0, lattice.L...)
-                tdn1 = @view tdn[hopping_slices[hopping_id_1], Lτ]
-                tdn1′ = reshape(tdn1, lattice.L...)
-                # measure the current-current correlation
-                current_correlation!(
-                    tmp, bond_1, bond_0, tdn1′, tup0′, unit_cell, lattice,
-                    Gdn_τ0, Gdn_0τ, Gdn_ττ, Gup, -1, +1, coef*sgn
-                )
-                @. correlations += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factors += tmp
-            end
-
-        elseif correlation == "current"
-
-            (; bond_ids, hopping_slices) = tight_binding_parameters_up
-            tup = fermion_path_integral_up.t
-            tdn = fermion_path_integral_dn.t
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                # get the hopping IDs associated with current operators
-                hopping_id_0 = id_pair[1]
-                hopping_id_1 = id_pair[2]
-                # get the bond IDs associated with the hopping IDs
-                bond_id_0 = bond_ids[hopping_id_0]
-                bond_id_1 = bond_ids[hopping_id_1]
-                # get the bond definitions
-                bond_0 = bonds[bond_id_0]
-                bond_1 = bonds[bond_id_1]
-                # get the effective hopping amplitudes for each of the two hopping ID's in question
-                tup0 = @view tup[hopping_slices[hopping_id_0], Lτ]
-                tup0′ = reshape(tup0, lattice.L...)
-                tup1 = @view tup[hopping_slices[hopping_id_1], Lτ]
-                tup1′ = reshape(tup1, lattice.L...)
-                tdn0 = @view tdn[hopping_slices[hopping_id_0], Lτ]
-                tdn0′ = reshape(tdn0, lattice.L...)
-                tdn1 = @view tdn[hopping_slices[hopping_id_1], Lτ]
-                tdn1′ = reshape(tdn1, lattice.L...)
-                # measure the current-current correlation
-                current_correlation!(
-                    tmp, bond_1, bond_0, tup1′, tup0′, tdn1′, tdn0′, unit_cell, lattice,
-                    Gup_τ0, Gup_0τ, Gup_ττ, Gup, Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, coef*sgn
-                )
-                @. correlations += tmp
+                # record the term in momentum space
                 fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
                 @. structure_factors += tmp
             end
@@ -1624,325 +1146,25 @@ function make_time_displaced_measurements!(
     fermion_path_integral_dn::FermionPathIntegral{T}
 ) where {T<:Number, E<:AbstractFloat, P, D, N}
 
-    Lτ = fermion_path_integral_up.Lτ::Int
-    unit_cell = model_geometry.unit_cell::UnitCell{D,E,N}
-    lattice = model_geometry.lattice::Lattice{D}
-    bonds = model_geometry.bonds::Vector{Bond{D}}
-
     # iterate over time-displaced correlation function getting measured
     for correlation in keys(time_displaced_correlations)
-        
-        correlation_container = time_displaced_correlations[correlation]::CorrelationContainer{P,E}
-        id_pairs = correlation_container.id_pairs::Vector{NTuple{2,Int}}
-        correlations = correlation_container.correlations::Vector{Array{Complex{E}, P}}
 
-        if correlation == "greens"
+        # phonon green's function measurements are made separately
+        if correlation != "phonon_greens"
 
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                correlation_array = selectdim(correlations[i], D+1, l+1)
-                greens!(correlation_array, pair[2], pair[1], unit_cell, lattice, Gup_τ0, sgn/2)
-                greens!(correlation_array, pair[2], pair[1], unit_cell, lattice, Gdn_τ0, sgn/2)
-            end
-
-        elseif correlation == "greens_up"
+            correlation_container = time_displaced_correlations[correlation]::CorrelationContainer{P,E}
+            id_pairs = correlation_container.id_pairs::Vector{NTuple{2,Int}}
+            correlations = correlation_container.correlations::Vector{Array{Complex{E}, P}}
 
             for i in eachindex(id_pairs)
-                pair = id_pairs[i]
+                # the correlation at τ = l⋅Δτ
                 correlation_array = selectdim(correlations[i], D+1, l+1)
-                greens!(correlation_array, pair[2], pair[1], unit_cell, lattice, Gup_τ0, sgn)
-            end
-
-        elseif correlation == "greens_dn"
-
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                correlation_array = selectdim(correlations[i], D+1, l+1)
-                greens!(correlation_array, pair[2], pair[1], unit_cell, lattice, Gdn_τ0, sgn)
-            end
-
-        elseif correlation == "greens_tautau"
-
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                correlation_array = selectdim(correlations[i], D+1, l+1)
-                greens!(correlation_array, pair[2], pair[1], unit_cell, lattice, Gup_ττ, sgn/2)
-                greens!(correlation_array, pair[2], pair[1], unit_cell, lattice, Gdn_ττ, sgn/2)
-            end
-
-        elseif correlation == "greens_tautau_up"
-
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                correlation_array = selectdim(correlations[i], D+1, l+1)
-                greens!(correlation_array, pair[2], pair[1], unit_cell, lattice, Gup_ττ, sgn)
-            end
-
-        elseif correlation == "greens_tautau_dn"
-
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                correlation_array = selectdim(correlations[i], D+1, l+1)
-                greens!(correlation_array, pair[2], pair[1], unit_cell, lattice, Gdn_ττ, sgn)
-            end
-
-        elseif correlation == "density_upup"
-
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                correlation_array = selectdim(correlations[i], D+1, l+1)
-                density_correlation!(correlation_array, pair[2], pair[1], unit_cell, lattice,
-                                     Gup_τ0, Gup_0τ, Gup_ττ, Gup, +1, +1, sgn)
-            end
-
-        elseif correlation == "density_dndn"
-
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                correlation_array = selectdim(correlations[i], D+1, l+1)
-                density_correlation!(correlation_array, pair[2], pair[1], unit_cell, lattice,
-                                     Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, -1, -1, sgn)
-            end
-
-        elseif correlation == "density_updn"
-
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                correlation_array = selectdim(correlations[i], D+1, l+1)
-                density_correlation!(correlation_array, pair[2], pair[1], unit_cell, lattice,
-                                     Gup_τ0, Gup_0τ, Gup_ττ, Gdn, +1, -1, sgn)
-            end
-
-        elseif correlation == "density_dnup"
-
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                correlation_array = selectdim(correlations[i], D+1, l+1)
-                density_correlation!(correlation_array, pair[2], pair[1], unit_cell, lattice,
-                                     Gdn_τ0, Gdn_0τ, Gdn_ττ, Gup, -1, +1, sgn)
-            end
-
-        elseif correlation == "density"
-
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                correlation_array = selectdim(correlations[i], D+1, l+1)
-                density_correlation!(correlation_array, pair[2], pair[1], unit_cell, lattice,
-                                     Gup_τ0, Gup_0τ, Gup_ττ, Gup, Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, sgn)
-            end
-
-        elseif correlation == "pair"
-
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                correlation_array = selectdim(correlations[i], D+1, l+1)
-                pair_correlation!(correlation_array, bonds[pair[2]], bonds[pair[1]], unit_cell, lattice,
-                                  Gup_τ0, Gdn_τ0, sgn)
-            end
-
-        elseif correlation == "spin_x"
-
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                correlation_array = selectdim(correlations[i], D+1, l+1)
-                spin_x_correlation!(correlation_array, pair[2], pair[1], unit_cell, lattice,
-                                    Gup_τ0, Gup_0τ, Gdn_τ0, Gdn_0τ, sgn)
-            end
-
-        elseif correlation == "spin_z"
-
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                correlation_array = selectdim(correlations[i], D+1, l+1)
-                spin_z_correlation!(correlation_array, pair[2], pair[1], unit_cell, lattice,
-                                    Gup_τ0, Gup_0τ, Gup_ττ, Gup, Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, sgn)
-            end
-
-        elseif correlation == "bond_upup"
-
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                correlation_array = selectdim(correlations[i], D+1, l+1)
-                bond_correlation!(correlation_array, bonds[pair[2]], bonds[pair[1]], unit_cell, lattice,
-                                  Gup_τ0, Gup_0τ, Gup_ττ, Gup, +1, +1, sgn)
-            end
-
-        elseif correlation == "bond_dndn"
-
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                correlation_array = selectdim(correlations[i], D+1, l+1)
-                bond_correlation!(correlation_array, bonds[pair[2]], bonds[pair[1]], unit_cell, lattice,
-                                  Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, -1, -1, sgn)
-            end
-
-        elseif correlation == "bond_updn"
-
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                correlation_array = selectdim(correlations[i], D+1, l+1)
-                bond_correlation!(correlation_array, bonds[pair[2]], bonds[pair[1]], unit_cell, lattice,
-                                  Gup_τ0, Gup_0τ, Gup_ττ, Gdn, +1, -1, sgn)
-            end
-
-        elseif correlation == "bond_dnup"
-
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                correlation_array = selectdim(correlations[i], D+1, l+1)
-                bond_correlation!(correlation_array, bonds[pair[2]], bonds[pair[1]], unit_cell, lattice,
-                                  Gdn_τ0, Gdn_0τ, Gdn_ττ, Gup, -1, +1, sgn)
-            end
-
-        elseif correlation == "bond"
-
-            for i in eachindex(id_pairs)
-                pair = id_pairs[i]
-                correlation_array = selectdim(correlations[i], D+1, l+1)
-                bond_correlation!(correlation_array, bonds[pair[2]], bonds[pair[1]], unit_cell, lattice,
-                                  Gup_τ0, Gup_0τ, Gup_ττ, Gup, Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, sgn)
-            end
-        
-        elseif correlation == "current_upup"
-
-            (; bond_ids, hopping_slices) = tight_binding_parameters_up
-            tup = fermion_path_integral_up.t
-
-            for i in eachindex(id_pairs)
-                # get the hopping IDs associated with current operators
-                id_pair = id_pairs[i]
-                hopping_id_0 = id_pair[1]
-                hopping_id_1 = id_pair[2]
-                # get the bond IDs associated with the hopping IDs
-                bond_id_0 = bond_ids[hopping_id_0]
-                bond_id_1 = bond_ids[hopping_id_1]
-                # get the bond definitions
-                bond_0 = bonds[bond_id_0]
-                bond_1 = bonds[bond_id_1]
-                # get the effective hopping amplitudes for each of the two hopping ID's in question
-                tup0 = @view tup[hopping_slices[hopping_id_0], Lτ]
-                tup0′ = reshape(tup0, lattice.L...)
-                tup1 = @view tup[hopping_slices[hopping_id_1], mod1(l,Lτ)]
-                tup1′ = reshape(tup1, lattice.L...)
-                # measure the current-current correlation
-                correlation_array = selectdim(correlations[i], D+1, l+1)
-                current_correlation!(correlation_array, bond_1, bond_0, tup1′, tup0′, unit_cell, lattice,
-                                     Gup_τ0, Gup_0τ, Gup_ττ, Gup, +1, +1, sgn)
-            end
-
-        elseif correlation == "current_dndn"
-
-            (; bond_ids, hopping_slices) = tight_binding_parameters_dn
-            tdn = fermion_path_integral_dn.t
-
-            for i in eachindex(id_pairs)
-                # get the hopping IDs associated with current operators
-                id_pair = id_pairs[i]
-                hopping_id_0 = id_pair[1]
-                hopping_id_1 = id_pair[2]
-                # get the bond IDs associated with the hopping IDs
-                bond_id_0 = bond_ids[hopping_id_0]
-                bond_id_1 = bond_ids[hopping_id_1]
-                # get the bond definitions
-                bond_0 = bonds[bond_id_0]
-                bond_1 = bonds[bond_id_1]
-                # get the effective hopping amplitudes for each of the two hopping ID's in question
-                tdn0 = @view tdn[hopping_slices[hopping_id_0], Lτ]
-                tdn0′ = reshape(tdn0, lattice.L...)
-                tdn1 = @view tdn[hopping_slices[hopping_id_1], mod1(l,Lτ)]
-                tdn1′ = reshape(tdn1, lattice.L...)
-                # measure the current-current correlation
-                correlation_array = selectdim(correlations[i], D+1, l+1)
-                current_correlation!(correlation_array, bond_1, bond_0, tdn1′, tdn0′, unit_cell, lattice,
-                                     Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, -1, -1, sgn)
-            end
-
-        elseif correlation == "current_updn"
-
-            (; bond_ids, hopping_slices) = tight_binding_parameters_up
-            tup = fermion_path_integral_up.t
-            tdn = fermion_path_integral_dn.t
-
-            for i in eachindex(id_pairs)
-                # get the hopping IDs associated with current operators
-                id_pair = id_pairs[i]
-                hopping_id_0 = id_pair[1]
-                hopping_id_1 = id_pair[2]
-                # get the bond IDs associated with the hopping IDs
-                bond_id_0 = bond_ids[hopping_id_0]
-                bond_id_1 = bond_ids[hopping_id_1]
-                # get the bond definitions
-                bond_0 = bonds[bond_id_0]
-                bond_1 = bonds[bond_id_1]
-                # get the effective hopping amplitudes for each of the two hopping ID's in question
-                tdn0 = @view tdn[hopping_slices[hopping_id_0], Lτ]
-                tdn0′ = reshape(tdn0, lattice.L...)
-                tup1 = @view tup[hopping_slices[hopping_id_1], mod1(l,Lτ)]
-                tup1′ = reshape(tup1, lattice.L...)
-                # measure the current-current correlation
-                correlation_array = selectdim(correlations[i], D+1, l+1)
-                current_correlation!(correlation_array, bond_1, bond_0, tup1′, tdn0′, unit_cell, lattice,
-                                     Gup_τ0, Gup_0τ, Gup_ττ, Gdn, +1, -1, sgn)
-            end
-
-        elseif correlation == "current_dnup"
-
-            (; bond_ids, hopping_slices) = tight_binding_parameters_up
-            tup = fermion_path_integral_up.t
-            tdn = fermion_path_integral_dn.t
-
-            for i in eachindex(id_pairs)
-                # get the hopping IDs associated with current operators
-                id_pair = id_pairs[i]
-                hopping_id_0 = id_pair[1]
-                hopping_id_1 = id_pair[2]
-                # get the bond IDs associated with the hopping IDs
-                bond_id_0 = bond_ids[hopping_id_0]
-                bond_id_1 = bond_ids[hopping_id_1]
-                # get the bond definitions
-                bond_0 = bonds[bond_id_0]
-                bond_1 = bonds[bond_id_1]
-                # get the effective hopping amplitudes for each of the two hopping ID's in question
-                tup0 = @view tup[hopping_slices[hopping_id_0], Lτ]
-                tup0′ = reshape(tup0, lattice.L...)
-                tdn1 = @view tdn[hopping_slices[hopping_id_1], mod1(l,Lτ)]
-                tdn1′ = reshape(tdn1, lattice.L...)
-                # measure the current-current correlation
-                correlation_array = selectdim(correlations[i], D+1, l+1)
-                current_correlation!(correlation_array, bond_1, bond_0, tdn1′, tup0′, unit_cell, lattice,
-                                     Gdn_τ0, Gdn_0τ, Gdn_ττ, Gup, -1, +1, sgn)
-            end
-
-        elseif correlation == "current"
-
-            (; bond_ids, hopping_slices) = tight_binding_parameters_up
-            tup = fermion_path_integral_up.t
-            tdn = fermion_path_integral_dn.t
-
-            for i in eachindex(id_pairs)
-                # get the hopping IDs associated with current operators
-                id_pair = id_pairs[i]
-                hopping_id_0 = id_pair[1]
-                hopping_id_1 = id_pair[2]
-                # get the bond IDs associated with the hopping IDs
-                bond_id_0 = bond_ids[hopping_id_0]
-                bond_id_1 = bond_ids[hopping_id_1]
-                # get the bond definitions
-                bond_0 = bonds[bond_id_0]
-                bond_1 = bonds[bond_id_1]
-                # get the effective hopping amplitudes for each of the two hopping ID's in question
-                tup0 = @view tup[hopping_slices[hopping_id_0], Lτ]
-                tup0′ = reshape(tup0, lattice.L...)
-                tup1 = @view tup[hopping_slices[hopping_id_1], mod1(l,Lτ)]
-                tup1′ = reshape(tup1, lattice.L...)
-                tdn0 = @view tdn[hopping_slices[hopping_id_0], Lτ]
-                tdn0′ = reshape(tdn0, lattice.L...)
-                tdn1 = @view tdn[hopping_slices[hopping_id_1], mod1(l,Lτ)]
-                tdn1′ = reshape(tdn1, lattice.L...)
-                # measure the current-current correlation
-                correlation_array = selectdim(correlations[i], D+1, l+1)
-                current_correlation!(correlation_array, bond_1, bond_0, tup1′, tup0′, tdn1′, tdn0′, unit_cell, lattice,
-                                     Gup_τ0, Gup_0τ, Gup_ττ, Gup, Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, sgn)
+                _measure_correlation!(
+                    correlation_array, correlation, id_pairs[i], sgn, l,
+                    Gup, Gup_ττ, Gup_τ0, Gup_0τ, Gdn, Gdn_ττ, Gdn_τ0, Gdn_0τ,
+                    model_geometry, tight_binding_parameters_up, tight_binding_parameters_dn,
+                    fermion_path_integral_up, fermion_path_integral_dn
+                )
             end
         end
     end
@@ -1955,7 +1177,7 @@ end
 ## MAKE TIME-DISPLACED COMPOSITE CORRELATION FUNCTION MEASUREMENTS ##
 #####################################################################
 
-# make purely electronic time-displaced correlation measurements
+# make purely electronic time-displaced composite correlation measurements
 function make_time_displaced_composite_measurements!(
     time_displaced_composite_correlations::Dict{String, CompositeCorrelationContainer{D,P,E}}, l::Int, sgn::T,
     Gup::AbstractMatrix{T}, Gup_ττ::AbstractMatrix{T}, Gup_τ0::AbstractMatrix{T}, Gup_0τ::AbstractMatrix{T},
@@ -1969,461 +1191,39 @@ function make_time_displaced_composite_measurements!(
     pfft!::F
 ) where {T<:Number, E<:AbstractFloat, F<:AbstractFFTs.Plan, P, D, N}
 
-    Lτ = fermion_path_integral_up.Lτ::Int
     unit_cell = model_geometry.unit_cell::UnitCell{D,E,N}
     lattice = model_geometry.lattice::Lattice{D}
-    bonds = model_geometry.bonds::Vector{Bond{D}}
 
-    # iterate over time-displaced correlation function getting measured
+    # iterate over time-displaced composite correlation function getting measured
     for name in keys(time_displaced_composite_correlations)
-        
+
         correlation_container = time_displaced_composite_correlations[name]::CompositeCorrelationContainer{D,P,E}
         correlation = correlation_container.correlation
-        id_pairs = correlation_container.id_pairs::Vector{NTuple{2,Int}}
-        coefficients = correlation_container.coefficients::Vector{Complex{E}}
-        correlations = correlation_container.correlations::Array{Complex{E}, P}
-        correlation_array = selectdim(correlations, D+1, l+1)
-        structure_factors = correlation_container.structure_factors::Array{Complex{E}, P}
-        structure_factor_array = selectdim(structure_factors, D+1, l+1)
-        displacement_vecs = correlation_container.displacement_vecs::Vector{SVector{D,E}}
 
-        if correlation == "greens"
+        # phonon green's function measurements are made separately
+        if correlation != "phonon_greens"
 
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                greens!(tmp, id_pair[2], id_pair[1], unit_cell, lattice, Gup_τ0, coef*sgn/2)
-                greens!(tmp, id_pair[2], id_pair[1], unit_cell, lattice, Gdn_τ0, coef*sgn/2)
-                @. correlation_array += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factor_array += tmp
-            end
-
-        elseif correlation == "greens_up"
+            id_pairs = correlation_container.id_pairs::Vector{NTuple{2,Int}}
+            coefficients = correlation_container.coefficients::Vector{Complex{E}}
+            displacement_vecs = correlation_container.displacement_vecs::Vector{SVector{D,E}}
+            # the composite correlation and structure factor at τ = l⋅Δτ
+            correlations = correlation_container.correlations::Array{Complex{E}, P}
+            correlation_array = selectdim(correlations, D+1, l+1)
+            structure_factors = correlation_container.structure_factors::Array{Complex{E}, P}
+            structure_factor_array = selectdim(structure_factors, D+1, l+1)
 
             for i in eachindex(id_pairs)
+                # measure the term in the composite correlation for the current ID pair
                 fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                greens!(tmp, id_pair[2], id_pair[1], unit_cell, lattice, Gup_τ0, coef*sgn)
-                @. correlation_array += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factor_array += tmp
-            end
-
-        elseif correlation == "greens_dn"
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                greens!(tmp, id_pair[2], id_pair[1], unit_cell, lattice, Gdn_τ0, coef*sgn)
-                @. correlation_array += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factor_array += tmp
-            end
-
-        elseif correlation == "greens_tautau"
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                greens!(tmp, id_pair[2], id_pair[1], unit_cell, lattice, Gup_ττ, coef*sgn/2)
-                greens!(tmp, id_pair[2], id_pair[1], unit_cell, lattice, Gdn_ττ, coef*sgn/2)
-                @. correlation_array += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factor_array += tmp
-            end
-
-        elseif correlation == "greens_tautau_up"
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                greens!(tmp, id_pair[2], id_pair[1], unit_cell, lattice, Gup_ττ, coef*sgn)
-                @. correlation_array += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factor_array += tmp
-            end
-
-        elseif correlation == "greens_tautau_dn"
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                greens!(tmp, id_pair[2], id_pair[1], unit_cell, lattice, Gdn_ττ, coef*sgn)
-                @. correlation_array += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factor_array += tmp
-            end
-
-        elseif correlation == "density_upup"
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                density_correlation!(
-                    tmp, id_pair[2], id_pair[1], unit_cell, lattice,
-                    Gup_τ0, Gup_0τ, Gup_ττ, Gup, +1, +1, coef*sgn
+                _measure_correlation!(
+                    tmp, correlation, id_pairs[i], coefficients[i]*sgn, l,
+                    Gup, Gup_ττ, Gup_τ0, Gup_0τ, Gdn, Gdn_ττ, Gdn_τ0, Gdn_0τ,
+                    model_geometry, tight_binding_parameters_up, tight_binding_parameters_dn,
+                    fermion_path_integral_up, fermion_path_integral_dn
                 )
+                # record the term in position space
                 @. correlation_array += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factor_array += tmp
-            end
-
-        elseif correlation == "density_dndn"
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                density_correlation!(
-                    tmp, id_pair[2], id_pair[1], unit_cell, lattice,
-                    Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, -1, -1, coef*sgn
-                )
-                @. correlation_array += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factor_array += tmp
-            end
-
-        elseif correlation == "density_updn"
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                density_correlation!(
-                    tmp, id_pair[2], id_pair[1], unit_cell, lattice,
-                    Gup_τ0, Gup_0τ, Gup_ττ, Gdn, +1, -1, coef*sgn
-                )
-                @. correlation_array += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factor_array += tmp
-            end
-
-        elseif correlation == "density_dnup"
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                density_correlation!(
-                    tmp, id_pair[2], id_pair[1], unit_cell, lattice,
-                    Gdn_τ0, Gdn_0τ, Gdn_ττ, Gup, -1, +1, coef*sgn
-                )
-                @. correlation_array += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factor_array += tmp
-            end
-
-        elseif correlation == "density"
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                density_correlation!(
-                    tmp, id_pair[2], id_pair[1], unit_cell, lattice,
-                    Gup_τ0, Gup_0τ, Gup_ττ, Gup, Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, coef*sgn
-                )
-                @. correlation_array += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factor_array += tmp
-            end
-
-        elseif correlation == "pair"
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                pair_correlation!(
-                    tmp, bonds[id_pair[2]], bonds[id_pair[1]], unit_cell, lattice,
-                    Gup_τ0, Gdn_τ0, coef*sgn
-                )
-                @. correlation_array += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factor_array += tmp
-            end
-
-        elseif correlation == "spin_x"
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                spin_x_correlation!(
-                    tmp, id_pair[2], id_pair[1], unit_cell, lattice,
-                    Gup_τ0, Gup_0τ, Gdn_τ0, Gdn_0τ, coef*sgn
-                )
-                @. correlation_array += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factor_array += tmp
-            end
-
-        elseif correlation == "spin_z"
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                spin_z_correlation!(
-                    tmp, id_pair[2], id_pair[1], unit_cell, lattice,
-                    Gup_τ0, Gup_0τ, Gup_ττ, Gup, Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, coef*sgn
-                )
-                @. correlation_array += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factor_array += tmp
-            end
-
-        elseif correlation == "bond_upup"
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                bond_correlation!(
-                    tmp, bonds[id_pair[2]], bonds[id_pair[1]], unit_cell, lattice,
-                    Gup_τ0, Gup_0τ, Gup_ττ, Gup, +1, +1, coef*sgn
-                )
-                @. correlation_array += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factor_array += tmp
-            end
-
-        elseif correlation == "bond_dndn"
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                bond_correlation!(
-                    tmp, bonds[id_pair[2]], bonds[id_pair[1]], unit_cell, lattice,
-                    Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, -1, -1, coef*sgn
-                )
-                @. correlation_array += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factor_array += tmp
-            end
-
-        elseif correlation == "bond_updn"
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                bond_correlation!(
-                    tmp, bonds[id_pair[2]], bonds[id_pair[1]], unit_cell, lattice,
-                    Gup_τ0, Gup_0τ, Gup_ττ, Gdn, +1, -1, coef*sgn
-                )
-                @. correlation_array += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factor_array += tmp
-            end
-
-        elseif correlation == "bond_dnup"
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                bond_correlation!(
-                    tmp, bonds[id_pair[2]], bonds[id_pair[1]], unit_cell, lattice,
-                    Gdn_τ0, Gdn_0τ, Gdn_ττ, Gup, -1, +1, coef*sgn
-                )
-                @. correlation_array += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factor_array += tmp
-            end
-
-        elseif correlation == "bond"
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                bond_correlation!(
-                    tmp, bonds[id_pair[2]], bonds[id_pair[1]], unit_cell, lattice,
-                    Gup_τ0, Gup_0τ, Gup_ττ, Gup, Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, coef*sgn
-                )
-                @. correlation_array += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factor_array += tmp
-            end
-        
-        elseif correlation == "current_upup"
-
-            (; bond_ids, hopping_slices) = tight_binding_parameters_up
-            tup = fermion_path_integral_up.t
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                # get the hopping IDs associated with current operators
-                hopping_id_0 = id_pair[1]
-                hopping_id_1 = id_pair[2]
-                # get the bond IDs associated with the hopping IDs
-                bond_id_0 = bond_ids[hopping_id_0]
-                bond_id_1 = bond_ids[hopping_id_1]
-                # get the bond definitions
-                bond_0 = bonds[bond_id_0]
-                bond_1 = bonds[bond_id_1]
-                # get the effective hopping amplitudes for each of the two hopping ID's in question
-                tup0 = @view tup[hopping_slices[hopping_id_0], Lτ]
-                tup0′ = reshape(tup0, lattice.L...)
-                tup1 = @view tup[hopping_slices[hopping_id_1], mod1(l,Lτ)]
-                tup1′ = reshape(tup1, lattice.L...)
-                # measure the current-current correlation
-                current_correlation!(
-                    tmp, bond_1, bond_0, tup1′, tup0′, unit_cell, lattice,
-                    Gup_τ0, Gup_0τ, Gup_ττ, Gup, +1, +1, coef*sgn
-                )
-                @. correlation_array += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factor_array += tmp
-            end
-
-        elseif correlation == "current_dndn"
-
-            (; bond_ids, hopping_slices) = tight_binding_parameters_dn
-            tdn = fermion_path_integral_dn.t
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                # get the hopping IDs associated with current operators
-                hopping_id_0 = id_pair[1]
-                hopping_id_1 = id_pair[2]
-                # get the bond IDs associated with the hopping IDs
-                bond_id_0 = bond_ids[hopping_id_0]
-                bond_id_1 = bond_ids[hopping_id_1]
-                # get the bond definitions
-                bond_0 = bonds[bond_id_0]
-                bond_1 = bonds[bond_id_1]
-                # get the effective hopping amplitudes for each of the two hopping ID's in question
-                tdn0 = @view tdn[hopping_slices[hopping_id_0], Lτ]
-                tdn0′ = reshape(tdn0, lattice.L...)
-                tdn1 = @view tdn[hopping_slices[hopping_id_1], mod1(l,Lτ)]
-                tdn1′ = reshape(tdn1, lattice.L...)
-                # measure the current-current correlation
-                current_correlation!(
-                    tmp, bond_1, bond_0, tdn1′, tdn0′, unit_cell, lattice,
-                    Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, -1, -1, coef*sgn
-                )
-                @. correlation_array += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factor_array += tmp
-            end
-
-        elseif correlation == "current_updn"
-
-            (; bond_ids, hopping_slices) = tight_binding_parameters_up
-            tup = fermion_path_integral_up.t
-            tdn = fermion_path_integral_dn.t
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                # get the hopping IDs associated with current operators
-                hopping_id_0 = id_pair[1]
-                hopping_id_1 = id_pair[2]
-                # get the bond IDs associated with the hopping IDs
-                bond_id_0 = bond_ids[hopping_id_0]
-                bond_id_1 = bond_ids[hopping_id_1]
-                # get the bond definitions
-                bond_0 = bonds[bond_id_0]
-                bond_1 = bonds[bond_id_1]
-                # get the effective hopping amplitudes for each of the two hopping ID's in question
-                tdn0 = @view tdn[hopping_slices[hopping_id_0], Lτ]
-                tdn0′ = reshape(tdn0, lattice.L...)
-                tup1 = @view tup[hopping_slices[hopping_id_1], mod1(l,Lτ)]
-                tup1′ = reshape(tup1, lattice.L...)
-                # measure the current-current correlation
-                current_correlation!(
-                    tmp, bond_1, bond_0, tup1′, tdn0′, unit_cell, lattice,
-                    Gup_τ0, Gup_0τ, Gup_ττ, Gdn, +1, -1, coef*sgn
-                )
-                @. correlation_array += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factor_array += tmp
-            end
-
-        elseif correlation == "current_dnup"
-
-            (; bond_ids, hopping_slices) = tight_binding_parameters_up
-            tup = fermion_path_integral_up.t
-            tdn = fermion_path_integral_dn.t
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                # get the hopping IDs associated with current operators
-                hopping_id_0 = id_pair[1]
-                hopping_id_1 = id_pair[2]
-                # get the bond IDs associated with the hopping IDs
-                bond_id_0 = bond_ids[hopping_id_0]
-                bond_id_1 = bond_ids[hopping_id_1]
-                # get the bond definitions
-                bond_0 = bonds[bond_id_0]
-                bond_1 = bonds[bond_id_1]
-                # get the effective hopping amplitudes for each of the two hopping ID's in question
-                tup0 = @view tup[hopping_slices[hopping_id_0], Lτ]
-                tup0′ = reshape(tup0, lattice.L...)
-                tdn1 = @view tdn[hopping_slices[hopping_id_1], mod1(l,Lτ)]
-                tdn1′ = reshape(tdn1, lattice.L...)
-                # measure the current-current correlation
-                current_correlation!(
-                    tmp, bond_1, bond_0, tdn1′, tup0′, unit_cell, lattice,
-                    Gdn_τ0, Gdn_0τ, Gdn_ττ, Gup, -1, +1, coef*sgn
-                )
-                @. correlation_array += tmp
-                fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
-                @. structure_factor_array += tmp
-            end
-
-        elseif correlation == "current"
-
-            (; bond_ids, hopping_slices) = tight_binding_parameters_up
-            tup = fermion_path_integral_up.t
-            tdn = fermion_path_integral_dn.t
-
-            for i in eachindex(id_pairs)
-                fill!(tmp, 0)
-                coef = coefficients[i]
-                id_pair = id_pairs[i]
-                # get the hopping IDs associated with current operators
-                hopping_id_0 = id_pair[1]
-                hopping_id_1 = id_pair[2]
-                # get the bond IDs associated with the hopping IDs
-                bond_id_0 = bond_ids[hopping_id_0]
-                bond_id_1 = bond_ids[hopping_id_1]
-                # get the bond definitions
-                bond_0 = bonds[bond_id_0]
-                bond_1 = bonds[bond_id_1]
-                # get the effective hopping amplitudes for each of the two hopping ID's in question
-                tup0 = @view tup[hopping_slices[hopping_id_0], Lτ]
-                tup0′ = reshape(tup0, lattice.L...)
-                tup1 = @view tup[hopping_slices[hopping_id_1], mod1(l,Lτ)]
-                tup1′ = reshape(tup1, lattice.L...)
-                tdn0 = @view tdn[hopping_slices[hopping_id_0], Lτ]
-                tdn0′ = reshape(tdn0, lattice.L...)
-                tdn1 = @view tdn[hopping_slices[hopping_id_1], mod1(l,Lτ)]
-                tdn1′ = reshape(tdn1, lattice.L...)
-                # measure the current-current correlation
-                current_correlation!(
-                    tmp, bond_1, bond_0, tup1′, tup0′, tdn1′, tdn0′, unit_cell, lattice,
-                    Gup_τ0, Gup_0τ, Gup_ττ, Gup, Gdn_τ0, Gdn_0τ, Gdn_ττ, Gdn, coef*sgn
-                )
-                @. correlation_array += tmp
+                # record the term in momentum space
                 fourier_transform!(tmp, displacement_vecs[i], unit_cell, lattice, pfft!)
                 @. structure_factor_array += tmp
             end
@@ -2432,7 +1232,6 @@ function make_time_displaced_composite_measurements!(
 
     return nothing
 end
-
 
 ####################################
 ## MEASURE PHONON GREENS FUNCTION ##
