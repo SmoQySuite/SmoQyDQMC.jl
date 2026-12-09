@@ -14,8 +14,8 @@ function measure_onsite_energy(
 
     (; ϵ, μ, norbital) = tight_binding_parameters
 
-    # initialize energy to zero
-    e = zero(E)
+    # initialize energy to zero, using a type that can hold the result if G is complex
+    e = zero(promote_type(E, H))
 
     # number of orbitals in lattice
     Norbital = size(G, 1)
@@ -99,7 +99,7 @@ function measure_hopping_energy(
     G::Matrix{H}, hopping_id::Int
 ) where {H<:Number, T<:Number, E<:AbstractFloat}
 
-    (; neighbor_table, hopping_slices, bond_ids) = tight_binding_parameters
+    (; neighbor_table, hopping_slices) = tight_binding_parameters
     (; t, Lτ) = fermion_path_integral
 
     # initialize hopping energy to zero
@@ -120,7 +120,7 @@ function measure_hopping_energy(
         hij = -G[j,i]
         # hopping amplitude from site i to site j: ⟨cᵀ[j]c[i]⟩ = -⟨c[i]cᵀ[j]⟩ = -G[i,j]
         hji = -G[i,j]
-        # calculate the bare hopping energy
+        # calculate the hopping energy
         h += -t′[n] * hij + conj(-t′[n]) * hji
     end
 
@@ -145,17 +145,14 @@ function measure_hopping_amplitude(
     hopping_id::Int
 ) where {H<:Number, T<:Number, E<:AbstractFloat}
 
-    (; neighbor_table, hopping_slices, bond_ids) = tight_binding_parameters
-    (; t, Lτ) = fermion_path_integral
-
-    # initialize hopping energy to zero
-    t_avg = zero(T)
+    (; hopping_slices) = tight_binding_parameters
+    (; t) = fermion_path_integral
 
     # get the hopping associated with the bond/hopping in question
     t′ = @view t[hopping_slices[hopping_id], :]
 
-    # normalize the measurement
-    t_avg += mean(t′)
+    # calculate the average hopping amplitude
+    t_avg = mean(t′)
 
     return t_avg
 end
@@ -169,7 +166,10 @@ end
 
 Measure the fraction of time the sign of the instantaneous modulated hopping amplitude ``t_{l,(\mathbf{i},\nu),(\mathbf{j},\gamma)}``
 is inverted relative to the bare hopping amplitude ``t_{(\mathbf{i},\nu),(\mathbf{j},\gamma)}``, where ``l`` is the
-imaginary time-slice index.
+imaginary time-slice index. A hopping is considered inverted if
+``\textrm{Re}[t^*_{(\mathbf{i},\nu),(\mathbf{j},\gamma)} \, t_{l,(\mathbf{i},\nu),(\mathbf{j},\gamma)}] < 0``,
+which for real hoppings means the modulated and bare hopping amplitudes have opposite signs.
+Bonds with a vanishing bare hopping amplitude are never considered inverted.
 """
 function measure_hopping_inversion(
     tight_binding_parameters::TightBindingParameters{T,E},
@@ -177,35 +177,39 @@ function measure_hopping_inversion(
     hopping_id::Int
 ) where {H<:Number, T<:Number, E<:AbstractFloat}
 
-    (; neighbor_table, hopping_slices, bond_ids) = tight_binding_parameters
-    (; Lτ) = fermion_path_integral
+    (; hopping_slices) = tight_binding_parameters
 
     # bare hopping amplitudes
-    t0 = tight_binding_parameters.t
+    t_bare = tight_binding_parameters.t
 
     # modulated hopping amplitudes
-    tτ = fermion_path_integral.t
+    t_eff = fermion_path_integral.t
 
     # instantaneous hopping inversion fraction
     hopping_inversion = zero(E)
 
     # get the bare hopping amplitudes associated with bond
-    t0′ = @view t0[hopping_slices[hopping_id]]
+    t_bare′ = @view t_bare[hopping_slices[hopping_id]]
 
     # get modulated hopping amplitudes associated with bond
-    tτ′ = @view tτ[hopping_slices[hopping_id], :]
+    t_eff′ = @view t_eff[hopping_slices[hopping_id], :]
 
     # iterate over imaginary time slices
-    for l in axes(tτ′,2)
+    for l in axes(t_eff′,2)
         # iterate over each specific hopping/bond
-        for h in eachindex(t0′)
-            # detect whether the sign of the hopping was inverted
-            hopping_inversion += !(sign(real(t0′[h])) ≈ sign(real(tτ′[h,l])))
+        for h in eachindex(t_bare′)
+            # the projection of the modulated hopping onto the direction of the bare hopping
+            # in the complex plane, which is negative if the hopping is inverted
+            projection = real(conj(t_bare′[h]) * t_eff′[h,l])
+            # detect whether the hopping was inverted
+            if projection < 0
+                hopping_inversion += 1
+            end
         end
     end
 
     # normalize fraction
-    hopping_inversion /= length(tτ′)
+    hopping_inversion /= length(t_eff′)
 
     return hopping_inversion
 end

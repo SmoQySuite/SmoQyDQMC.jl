@@ -7,7 +7,7 @@
 
 Calculate the average Hubbard energy ``U \langle \hat{n}_\uparrow \hat{n}_\downarrow \rangle``
 if `ph_sym_form = false` and ``U \langle (\hat{n}_\uparrow - \tfrac{1}{2})(\hat{n}_\downarrow - \tfrac{1}{2})\rangle``
-if `ph_sym_form = true` for the orbital corresponding `orbital_id` in the unit cell.
+if `ph_sym_form = true` for the orbital corresponding to `hubbard_id`, the index of the Hubbard interaction in the unit cell.
 """
 function measure_hubbard_energy(
     hubbard_parameters::HubbardParameters{E},

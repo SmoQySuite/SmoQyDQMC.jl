@@ -622,7 +622,7 @@ function make_local_measurements!(
 
             # measure hopping energy
             hup = sgn * measure_hopping_energy(tight_binding_parameters_up, fermion_path_integral_up, Gup, hopping_id)
-            hdn = sgn * measure_hopping_energy(tight_binding_parameters_dn, fermion_path_integral_up, Gdn, hopping_id)
+            hdn = sgn * measure_hopping_energy(tight_binding_parameters_dn, fermion_path_integral_dn, Gdn, hopping_id)
             h = hup + hdn
             local_measurements["hopping_energy_up"][hopping_id] += hup
             local_measurements["hopping_energy_dn"][hopping_id] += hdn
@@ -630,16 +630,16 @@ function make_local_measurements!(
 
             # measure hopping amplitude
             tup = sgn * measure_hopping_amplitude(tight_binding_parameters_up, fermion_path_integral_up, hopping_id)
-            tdn = sgn * measure_hopping_amplitude(tight_binding_parameters_dn, fermion_path_integral_up, hopping_id)
-            tn = (tup + tup)/2
+            tdn = sgn * measure_hopping_amplitude(tight_binding_parameters_dn, fermion_path_integral_dn, hopping_id)
+            tn = (tup + tdn)/2
             local_measurements["hopping_amplitude_up"][hopping_id] += tup
             local_measurements["hopping_amplitude_dn"][hopping_id] += tdn
             local_measurements["hopping_amplitude"][hopping_id] += tn
 
             # measure hopping inversion
             tup = sgn * measure_hopping_inversion(tight_binding_parameters_up, fermion_path_integral_up, hopping_id)
-            tdn = sgn * measure_hopping_inversion(tight_binding_parameters_dn, fermion_path_integral_up, hopping_id)
-            tn = (tup + tup)/2
+            tdn = sgn * measure_hopping_inversion(tight_binding_parameters_dn, fermion_path_integral_dn, hopping_id)
+            tn = (tup + tdn)/2
             local_measurements["hopping_inversion_up"][hopping_id] += tup
             local_measurements["hopping_inversion_dn"][hopping_id] += tdn
             local_measurements["hopping_inversion"][hopping_id] += tn
