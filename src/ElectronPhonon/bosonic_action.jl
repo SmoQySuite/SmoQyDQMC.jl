@@ -111,7 +111,9 @@ function eval_dispersive_action(
 
     if Ndispersion > 0
         # iterate over imaginary time slice
-        @fastmath @inbounds for l in 1:Lτ
+        # note that @fastmath is not used here, since it assumes all values are finite and so would
+        # turn the isfinite check for pairs of frozen phonon modes (infinite mass) into a no-op
+        @inbounds for l in 1:Lτ
             # iterate over dispersive phonon coupling
             for n in 1:Ndispersion
                 # get the pair of coupled phonon modes
@@ -119,10 +121,14 @@ function eval_dispersive_action(
                 p′ = dispersion_to_phonon[2,n]
                 # calculate the reduced mass M″ = (M⋅M′)/(M + M′)
                 M″ = reduced_mass(M[p′], M[p])
-                # calculate the difference in phonon position
-                Δx = x[p′,l] - ζ[n]*x[p,l]
-                # calculate the potential energy M″⋅Ω²⋅(xᵢ-xⱼ)² + M″⋅Ω₄²⋅(xᵢ-xⱼ)⁴/12
-                Sb += Δτ*M″*(Ω[n]^2*Δx^2 + Ω4[n]^2*Δx^4/12)
+                # the reduced mass is only infinite if both phonons are frozen (infinite mass),
+                # in which case their positions are fixed and they do not contribute to the action
+                if isfinite(M″)
+                    # calculate the difference in phonon position
+                    Δx = x[p′,l] - ζ[n]*x[p,l]
+                    # calculate the potential energy M″⋅Ω²⋅(xᵢ-xⱼ)² + M″⋅Ω₄²⋅(xᵢ-xⱼ)⁴/12
+                    Sb += Δτ*M″*(Ω[n]^2*Δx^2 + Ω4[n]^2*Δx^4/12)
+                end
             end
         end
     end

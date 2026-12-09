@@ -283,3 +283,242 @@ end
     @test fpi_up.t ≈ fpi_up_fresh.t
     @test fpi_dn.t ≈ fpi_dn_fresh.t
 end
+
+@testsnippet HolsteinSSHChain begin
+
+    import SmoQyDQMC.LatticeUtilities as lu
+    import SmoQyDQMC.JDQMCFramework as dqmcf
+    using Random
+
+    # A periodic chain with one orbital and one phonon mode per unit cell, with both a Holstein coupling
+    # and an SSH coupling, including higher order terms in the phonon displacements.
+    function holstein_ssh_chain(; L = 4, β = 1.0, Δτ = 0.1)
+        unit_cell = lu.UnitCell(lattice_vecs = [[1.0]], basis_vecs = [[0.0]])
+        lattice = lu.Lattice(L = [L], periodic = [true])
+        model_geometry = ModelGeometry(unit_cell, lattice)
+        bond = lu.Bond(orbitals = (1,1), displacement = [1])
+        tbm = TightBindingModel(model_geometry = model_geometry, μ = 0.2, ϵ_mean = [0.0], t_bonds = [bond], t_mean = [1.0])
+        tbp = TightBindingParameters(tight_binding_model = tbm, model_geometry = model_geometry, rng = Xoshiro(1))
+        epm = ElectronPhononModel(model_geometry = model_geometry, tight_binding_model = tbm)
+        add_phonon_mode!(electron_phonon_model = epm, phonon_mode = PhononMode(basis_vec = [0.0], Ω_mean = 1.0))
+        add_holstein_coupling!(
+            model_geometry = model_geometry, electron_phonon_model = epm,
+            holstein_coupling = HolsteinCoupling(model_geometry = model_geometry, phonon_id = 1, orbital_id = 1, displacement = [0], α_mean = 0.6, α2_mean = 0.1)
+        )
+        add_ssh_coupling!(
+            electron_phonon_model = epm, tight_binding_model = tbm,
+            ssh_coupling = SSHCoupling(model_geometry = model_geometry, tight_binding_model = tbm, phonon_ids = (1,1), bond = bond, α_mean = 0.3, α2_mean = 0.05)
+        )
+        epp = ElectronPhononParameters(
+            β = β, Δτ = Δτ, model_geometry = model_geometry, tight_binding_parameters = tbp,
+            electron_phonon_model = epm, rng = Xoshiro(2)
+        )
+        return tbp, epp
+    end
+
+    # Calculate the Green's function for one spin species from scratch, for the current phonon fields.
+    function greens_from_scratch(tbp, epp; symmetric, checkerboard)
+        (; β, Δτ) = epp
+        fpi = FermionPathIntegral(tight_binding_parameters = tbp, β = β, Δτ = Δτ)
+        initialize!(fpi, epp)
+        B = initialize_propagators(fpi, symmetric = symmetric, checkerboard = checkerboard)
+        fgc = dqmcf.FermionGreensCalculator(B, β, Δτ, 5)
+        G = zeros(size(B[1]))
+        logdetG, sgndetG = dqmcf.calculate_equaltime_greens!(G, fgc, B)
+        return (; G, logdetG, sgndetG, fpi, B, fgc)
+    end
+
+    # Compare the derivative of the fermionic action log|det G| for one spin species
+    # against a central finite difference, returning the largest absolute error and
+    # the largest absolute value of the finite difference derivative.
+    function fermionic_derivative_error(tbp, epp; symmetric, checkerboard, h = 1e-5)
+        (; G, logdetG, sgndetG, B, fgc) = greens_from_scratch(tbp, epp; symmetric, checkerboard)
+        dSdx = zeros(size(epp.x))
+        SmoQyDQMC.fermionic_action_derivative!(dSdx, G, logdetG, sgndetG, 0.0, 0.0, epp, fgc, B)
+        dSdx_fd = zeros(size(epp.x))
+        for i in eachindex(epp.x)
+            x0 = epp.x[i]
+            epp.x[i] = x0 + h
+            S₊ = greens_from_scratch(tbp, epp; symmetric, checkerboard).logdetG
+            epp.x[i] = x0 - h
+            S₋ = greens_from_scratch(tbp, epp; symmetric, checkerboard).logdetG
+            epp.x[i] = x0
+            dSdx_fd[i] = (S₊ - S₋) / (2h)
+        end
+        return maximum(abs, dSdx - dSdx_fd), maximum(abs, dSdx_fd)
+    end
+end
+
+@testitem "fermionic_action_derivative! matches finite differences" setup=[HolsteinSSHChain] begin
+
+    tbp, epp = holstein_ssh_chain()
+
+    # For checkerboard propagators the derivative is exact.
+    error, scale = fermionic_derivative_error(tbp, epp; symmetric = false, checkerboard = true)
+    @test error < 1e-8 * scale
+    error, scale = fermionic_derivative_error(tbp, epp; symmetric = true, checkerboard = true)
+    @test error < 1e-8 * scale
+
+    # For dense propagators the SSH contribution uses ∂Γ/∂x⋅Γ⁻¹ ≈ -Δτ⋅∂K/∂x, which has corrections of order Δτ².
+    error, scale = fermionic_derivative_error(tbp, epp; symmetric = false, checkerboard = false)
+    @test error < 2e-3 * scale
+    error, scale = fermionic_derivative_error(tbp, epp; symmetric = true, checkerboard = false)
+    @test error < 2e-3 * scale
+end
+
+@testitem "ExactFourierAccelerator evolves harmonic phonons exactly" setup=[ElectronPhononSetup] begin
+
+    # Two phonon modes, the first with zero bare frequency, which is allowed.
+    L = 4
+    model_geometry = chain(L, 1)
+    bond = lu.Bond(orbitals = (1,1), displacement = [1])
+    tbm = chain_tight_binding_model(model_geometry, bond)
+    tbp = TightBindingParameters(tight_binding_model = tbm, model_geometry = model_geometry, rng = Xoshiro(1))
+    epm = ElectronPhononModel(model_geometry = model_geometry, tight_binding_model = tbm)
+    add_phonon_mode!(electron_phonon_model = epm, phonon_mode = PhononMode(basis_vec = [0.0], Ω_mean = 0.0, M = 1.5))
+    add_phonon_mode!(electron_phonon_model = epm, phonon_mode = PhononMode(basis_vec = [0.0], Ω_mean = 1.0, M = 2.0))
+    β, Δτ = 1.0, 0.1
+    epp = ElectronPhononParameters(
+        β = β, Δτ = Δτ, model_geometry = model_geometry, tight_binding_parameters = tbp,
+        electron_phonon_model = epm, rng = Xoshiro(2)
+    )
+    (; M, Ω) = epp.phonon_parameters
+
+    # Evolve the phonon fields under the harmonic action for a time Δt, and return the change in phonon fields
+    # and the change in the total energy, which is the kinetic energy plus the harmonic action.
+    function evolve_harmonic(epp, reg, Δt)
+        (; M, Ω) = epp.phonon_parameters
+        efa = SmoQyDQMC.ExactFourierAccelerator(Ω, M, epp.β, epp.Δτ, reg)
+        x = copy(epp.x)
+        p = zeros(size(x))
+        K = SmoQyDQMC.initialize_momentum!(p, efa, Xoshiro(3))
+        E = K + SmoQyDQMC.eval_qho_action(x, epp.Δτ, epp.phonon_parameters)
+        SmoQyDQMC.evolve_eom!(x, p, Δt, efa)
+        E′ = SmoQyDQMC.kinetic_energy(p, efa) + SmoQyDQMC.eval_qho_action(x, epp.Δτ, epp.phonon_parameters)
+        return maximum(abs, x - epp.x), E′ - E
+    end
+
+    # full fourier acceleration
+    Δx, ΔE = evolve_harmonic(epp, 0.0, 0.7)
+    @test Δx > 0.0
+    @test abs(ΔE) < 1e-10
+
+    # partial regularization
+    Δx, ΔE = evolve_harmonic(epp, 1.0, 0.7)
+    @test Δx > 0.0
+    @test abs(ΔE) < 1e-10
+
+    # no fourier acceleration
+    Δx, ΔE = evolve_harmonic(epp, Inf, 0.7)
+    @test Δx > 0.0
+    @test abs(ΔE) < 1e-10
+
+    # the fourier mode masses of a phonon mode do not depend on which other phonon modes are present
+    efa_both = SmoQyDQMC.ExactFourierAccelerator([0.0, 1.0], [1.0, 1.0], β, Δτ, 0.0)
+    efa_one = SmoQyDQMC.ExactFourierAccelerator([1.0], [1.0], β, Δτ, 0.0)
+    @test efa_both.m[2,:] == efa_one.m[1,:]
+    @test efa_both.η == 0.0
+end
+
+@testitem "Dispersion between frozen phonon modes gives a finite bosonic action" setup=[ElectronPhononSetup] begin
+
+    model_geometry = chain(3, 1)
+    bond = lu.Bond(orbitals = (1,1), displacement = [1])
+    tbm = chain_tight_binding_model(model_geometry, bond)
+    tbp = TightBindingParameters(tight_binding_model = tbm, model_geometry = model_geometry, rng = Xoshiro(1))
+    epm = ElectronPhononModel(model_geometry = model_geometry, tight_binding_model = tbm)
+    add_phonon_mode!(electron_phonon_model = epm, phonon_mode = PhononMode(basis_vec = [0.0], Ω_mean = 1.0, M = Inf))
+    add_phonon_mode!(electron_phonon_model = epm, phonon_mode = PhononMode(basis_vec = [0.0], Ω_mean = 1.0, M = Inf))
+    add_phonon_dispersion!(
+        electron_phonon_model = epm, model_geometry = model_geometry,
+        phonon_dispersion = PhononDispersion(model_geometry = model_geometry, phonon_ids = (1,2), displacement = [0], Ω_mean = 0.5)
+    )
+    epp = ElectronPhononParameters(
+        β = 1.0, Δτ = 0.1, model_geometry = model_geometry, tight_binding_parameters = tbp,
+        electron_phonon_model = epm, rng = Xoshiro(2)
+    )
+    @test SmoQyDQMC.bosonic_action(epp) == 0.0
+end
+
+@testitem "EFA-HMC updates keep the state consistent (one spin species)" setup=[HolsteinSSHChain] begin
+
+    # symmetric checkerboard propagators
+    tbp, epp = holstein_ssh_chain()
+    (; G, logdetG, sgndetG, fpi, B, fgc) = greens_from_scratch(tbp, epp; symmetric = true, checkerboard = true)
+    fgc_alt = dqmcf.FermionGreensCalculator(fgc)
+    rng = Xoshiro(4)
+    hmc_updater = EFAHMCUpdater(electron_phonon_parameters = epp, G = G, Nt = 10, rng = rng)
+
+    function hmc_updates!(G, logdetG, sgndetG, epp, hmc_updater, fpi, fgc, fgc_alt, B, rng, N_updates)
+        N_accepted = 0
+        δG, δθ = 0.0, 0.0
+        for update in 1:N_updates
+            (accepted, logdetG, sgndetG, δG, δθ) = hmc_update!(
+                G, logdetG, sgndetG, epp, hmc_updater,
+                fermion_path_integral = fpi, fermion_greens_calculator = fgc,
+                fermion_greens_calculator_alt = fgc_alt, B = B, δG = δG, δθ = δθ, rng = rng
+            )
+            N_accepted += accepted
+        end
+        return logdetG, N_accepted
+    end
+    logdetG, N_accepted = hmc_updates!(G, logdetG, sgndetG, epp, hmc_updater, fpi, fgc, fgc_alt, B, rng, 5)
+    @test N_accepted > 0
+
+    # compare against the state calculated from scratch for the final phonon fields
+    fresh = greens_from_scratch(tbp, epp; symmetric = true, checkerboard = true)
+    @test fpi.V ≈ fresh.fpi.V
+    @test fpi.t ≈ fresh.fpi.t
+    @test fpi.Sb ≈ SmoQyDQMC.bosonic_action(epp)
+    @test all(l -> B[l].expmΔτV ≈ fresh.B[l].expmΔτV, eachindex(B))
+    @test G ≈ fresh.G
+    @test logdetG ≈ fresh.logdetG
+end
+
+@testitem "EFA-HMC updates keep the state consistent (two spin species)" setup=[HolsteinSSHChain] begin
+
+    # asymmetric dense propagators
+    tbp, epp = holstein_ssh_chain()
+    up = greens_from_scratch(tbp, epp; symmetric = false, checkerboard = false)
+    dn = greens_from_scratch(tbp, epp; symmetric = false, checkerboard = false)
+    # the two path integrals must be initialized together so that each records the total bosonic action once
+    fpi_up = FermionPathIntegral(tight_binding_parameters = tbp, β = epp.β, Δτ = epp.Δτ)
+    fpi_dn = FermionPathIntegral(tight_binding_parameters = tbp, β = epp.β, Δτ = epp.Δτ)
+    initialize!(fpi_up, fpi_dn, epp)
+    fgc_up_alt = dqmcf.FermionGreensCalculator(up.fgc)
+    fgc_dn_alt = dqmcf.FermionGreensCalculator(dn.fgc)
+    rng = Xoshiro(4)
+    hmc_updater = EFAHMCUpdater(electron_phonon_parameters = epp, G = up.G, Nt = 10, rng = rng)
+
+    function hmc_updates!(up, dn, epp, hmc_updater, fpi_up, fpi_dn, fgc_up_alt, fgc_dn_alt, rng, N_updates)
+        (logdetGup, sgndetGup, logdetGdn, sgndetGdn) = (up.logdetG, up.sgndetG, dn.logdetG, dn.sgndetG)
+        N_accepted = 0
+        δG, δθ = 0.0, 0.0
+        for update in 1:N_updates
+            (accepted, logdetGup, sgndetGup, logdetGdn, sgndetGdn, δG, δθ) = hmc_update!(
+                up.G, logdetGup, sgndetGup, dn.G, logdetGdn, sgndetGdn, epp, hmc_updater,
+                fermion_path_integral_up = fpi_up, fermion_path_integral_dn = fpi_dn,
+                fermion_greens_calculator_up = up.fgc, fermion_greens_calculator_dn = dn.fgc,
+                fermion_greens_calculator_up_alt = fgc_up_alt, fermion_greens_calculator_dn_alt = fgc_dn_alt,
+                Bup = up.B, Bdn = dn.B, δG = δG, δθ = δθ, rng = rng
+            )
+            N_accepted += accepted
+        end
+        return logdetGup, logdetGdn, N_accepted
+    end
+    logdetGup, logdetGdn, N_accepted = hmc_updates!(up, dn, epp, hmc_updater, fpi_up, fpi_dn, fgc_up_alt, fgc_dn_alt, rng, 5)
+    @test N_accepted > 0
+
+    # compare against the state calculated from scratch for the final phonon fields
+    fresh = greens_from_scratch(tbp, epp; symmetric = false, checkerboard = false)
+    @test fpi_up.V ≈ fresh.fpi.V
+    @test fpi_dn.V ≈ fresh.fpi.V
+    @test fpi_up.t ≈ fresh.fpi.t
+    @test fpi_up.Sb ≈ SmoQyDQMC.bosonic_action(epp)
+    @test fpi_dn.Sb ≈ fpi_up.Sb
+    @test all(l -> up.B[l].expmΔτV ≈ fresh.B[l].expmΔτV, eachindex(up.B))
+    @test up.G ≈ fresh.G
+    @test dn.G ≈ fresh.G
+    @test logdetGup ≈ fresh.logdetG
+    @test logdetGdn ≈ fresh.logdetG
+end

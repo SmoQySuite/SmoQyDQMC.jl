@@ -43,13 +43,24 @@ function ExactFourierAccelerator(
                 ω[i,n] = 0.0
             # if finite phonon mass
             else
-                # calculate the spring constant
-                k = Δτ*M[i]*Ω[i]^2 * ( 1 + (2*sin(π*(n-1)/Lτ)/(Δτ*Ω[i]))^2 )
-                # calculate fourier mode mass
-                η  = (iszero(Ω[i]) && iszero(η)) ? 1.0 : η
-                Ω′ = iszero(Ω[i]) ? η : sqrt(1+η^2)*Ω[i]
-                Ω″ = (iszero(Ω[i]) && isinf(η)) ? 1.0 : Ω′
-                m[i,n] = isinf(η) ? Δτ*M[i]*Ω″^2 : Δτ*M[i]*Ω″^2 * ( 1 + (2*sin(π*(n-1)/Lτ)/(Δτ*Ω′))^2 )
+                # the factor sin(π⋅(n-1)/Lτ) associated with the discretized kinetic energy of fourier mode n
+                s = sin(π*(n-1)/Lτ)
+                # spring constant of fourier mode n in the quantum harmonic oscillator action,
+                # k = Δτ⋅M⋅Ω² + 4⋅M⋅sin²(π⋅(n-1)/Lτ)/Δτ, which remains finite if Ω = 0
+                k = Δτ*M[i]*Ω[i]^2 + 4*M[i]*s^2/Δτ
+                # if infinite regularization, then no fourier acceleration is applied,
+                # and all fourier modes have the same mass Δτ⋅M⋅Ω², where Ω defaults to unity if Ω = 0
+                if isinf(η)
+                    Ω̄ = iszero(Ω[i]) ? one(T) : Ω[i]
+                    m[i,n] = Δτ*M[i]*Ω̄^2
+                # if finite regularization, then the mass of fourier mode n is given by the spring constant
+                # with the regularized frequency Ω′ = √(1+η²)⋅Ω, where Ω′ defaults to η if Ω = 0,
+                # and the regularization defaults to unity if both Ω = 0 and η = 0
+                else
+                    η′ = (iszero(Ω[i]) && iszero(η)) ? one(T) : η
+                    Ω′ = iszero(Ω[i]) ? η′ : sqrt(1+η′^2)*Ω[i]
+                    m[i,n] = Δτ*M[i]*Ω′^2 + 4*M[i]*s^2/Δτ
+                end
                 # calculate fourier mode frequency
                 ω[i,n] = sqrt(k/m[i,n])
             end
@@ -85,14 +96,14 @@ function evolve_eom!(
     mul!(p̃, pfft, u)
 
     # iterate over fourier modes
-    @simd for n in axes(ω,2)
+    @inbounds for n in axes(ω,2)
         # iterate over phonon modes
         for i in axes(ω,1)
             # get relevant frequency
             ωₙ = ω[i,n]
             # get the relevant mass
             mᵢ = m[i,n]
-            # make sure mass if finite
+            # make sure mass is finite
             if isfinite(mᵢ)
                 # get initial position and momentum
                 x̃′ = x̃[i,n]

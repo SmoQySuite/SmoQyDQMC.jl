@@ -73,7 +73,7 @@ end
 - `G::Matrix{T}`: Sample Green's function matrix.
 - `Nt::Int`: Number of time-steps used in EFA-HMC update.
 - `Δt::E = π/(2*Nt)`: Average step size used for HMC update.
-- `reg::E = 0.0`: Regularization used for mass in equations of motion.
+- `reg::E = 0.0`: Regularization of the masses of the phonon fourier modes used in the equations of motion. With `reg = 0` full fourier acceleration is applied, so that all fourier modes of a harmonic phonon mode evolve with the same frequency. Larger values interpolate towards standard HMC, with `reg = Inf` corresponding to standard HMC without fourier acceleration.
 - `δ::E = 0.05`: Amount of jitter added to time-step used in EFA-HMC update.
 - `α::E = 0.0`: Momentum persistence parameter controlling how much of the momentum is refreshed between EFA-HMC updates.
 - `rng::AbstractRNG = Random.GLOBAL_RNG`: Random number generator used to initialize momentum.
@@ -90,7 +90,9 @@ function EFAHMCUpdater(;
     rng::AbstractRNG = Random.GLOBAL_RNG
 ) where {T<:Number, E<:AbstractFloat}
 
-    @assert 0.0 ≤ α ≤ 1.0
+    0.0 ≤ α ≤ 1.0 || throw(ArgumentError("Momentum persistence α = $α must be in the interval [0, 1]."))
+    0.0 ≤ δ < 1.0 || throw(ArgumentError("Time-step jitter δ = $δ must be in the interval [0, 1)."))
+    reg ≥ 0.0 || throw(ArgumentError("Regularization reg = $reg must be non-negative."))
     (; β, Δτ, phonon_parameters, x) = electron_phonon_parameters
     (; Ω, M) = phonon_parameters
     p = zero(x)
@@ -199,8 +201,8 @@ function hmc_update!(
     @assert fermion_path_integral_up.Sb == fermion_path_integral_dn.Sb "$(fermion_path_integral_up.Sb) ≠ $(fermion_path_integral_dn.Sb)"
     @assert fermion_greens_calculator_up.forward == fermion_greens_calculator_dn.forward
     @assert fermion_greens_calculator_up.l == fermion_greens_calculator_dn.l
-    @assert 0.0 ≤ δ < 1.0
-    @assert 0.0 ≤ α ≤ 1.0
+    0.0 ≤ δ < 1.0 || throw(ArgumentError("Time-step jitter δ = $δ must be in the interval [0, 1)."))
+    0.0 ≤ α ≤ 1.0 || throw(ArgumentError("Momentum persistence α = $α must be in the interval [0, 1]."))
 
     (; p, x0, p0, dSdx, Gup′, Gdn′, efa) = hmc_updater
     Δτ = electron_phonon_parameters.Δτ
@@ -536,9 +538,9 @@ is a boolean field indicating whether the proposed HMC update was accepted or re
 
 # Arguments
 
-- `G::Matrix{H}`: Green's function matrix for spin up.
-- `logdetG::R`: Log determinant of Green's function matrix for spin up.
-- `sgndetG::H`: Sign of determinant of Green's function matrix for spin up.
+- `G::Matrix{H}`: Green's function matrix, which is the same for both spin species.
+- `logdetG::R`: Log determinant of Green's function matrix.
+- `sgndetG::H`: Sign of determinant of Green's function matrix.
 - `electron_phonon_parameters::ElectronPhononParameters{T,R}`: Electron-phonon model parameters.
 - `hmc_updater::EFAHMCUpdater{T,R}`: EFA-HMC updater.
 
@@ -547,7 +549,7 @@ is a boolean field indicating whether the proposed HMC update was accepted or re
 - `fermion_path_integral::FermionPathIntegral{H}`: Fermion path integral.
 - `fermion_greens_calculator::FermionGreensCalculator{H,R}`: Fermion greens calculator.
 - `fermion_greens_calculator_alt::FermionGreensCalculator{H,R}`: Alternative fermion greens calculator.
-- `B::Vector{P}`: Spin up propagators.
+- `B::Vector{P}`: Propagators, which are the same for both spin species.
 - `δG::R`: Numerical error in Green's function corrected by numerical stabilization.
 - `δθ::R`: Numerical error in the phase of the determinant of the Green's function matrix corrected by numerical stabilization.
 - `rng::AbstractRNG`: Random number generator.
@@ -583,8 +585,8 @@ function hmc_update!(
     (; p, x0, p0,dSdx, efa) = hmc_updater
     G′ = hmc_updater.Gup′
 
-    @assert 0.0 ≤ δ < 1.0
-    @assert 0.0 ≤ α ≤ 1.0
+    0.0 ≤ δ < 1.0 || throw(ArgumentError("Time-step jitter δ = $δ must be in the interval [0, 1)."))
+    0.0 ≤ α ≤ 1.0 || throw(ArgumentError("Momentum persistence α = $α must be in the interval [0, 1]."))
 
     Δτ = electron_phonon_parameters.Δτ::R
     holstein_parameters = electron_phonon_parameters.holstein_parameters_up
@@ -676,7 +678,7 @@ function hmc_update!(
             # update the Green's function to reflect the new phonon configuration
             logdetG′, sgndetG′ = calculate_equaltime_greens!(G′, fermion_greens_calculator_alt, B)
 
-            # calculate derivative of fermionic action for spin up
+            # calculate derivative of fermionic action for a single spin species
             (logdetG′, sgndetG′, δG″, δθ″) = fermionic_action_derivative!(
                 dSdx, G′, logdetG′, sgndetG′, δG′, δθ,
                 electron_phonon_parameters,
