@@ -14,7 +14,7 @@ where
 ```
 and
 ```math
-\alpha = \frac{1}{\Delta\tau}\cosh\left(e^{-\Delta\tau U/2}\right).
+\alpha = \frac{1}{\Delta\tau}\cosh^{-1}\left(e^{-\Delta\tau U/2}\right).
 ```
 Note that when ``U \le 0`` then ``\alpha`` is real, whereas if ``U > 0`` then ``\alpha`` is purely imaginary.
 """
@@ -35,7 +35,7 @@ struct HubbardDensityHirschHST{T,R} <: AbstractSymHST{T,R}
     # each finite hubbard interaction
     U::Vector{R}
     
-    # cosh(α) = exp(Δτ|U|/2)
+    # HS coupling coefficient, cosh(Δτ⋅α) = exp(-Δτ⋅U/2)
     α::Vector{T}
 
     # site index associated with each Hubbard U
@@ -326,8 +326,7 @@ function _reflection_update!(
     ΔSb = -2 * Δτ * α[i] * sum(s_i′)
 
     # update diagonal on-site energy matrix:
-    # ΔV_up = [α⋅(-s)]  - [α⋅s]  = [α⋅s′]  - [α⋅(-s′)]  = +2⋅α⋅s′
-    # ΔV_dn = [-α⋅(-s)] - [-α⋅s] = [-α⋅s′] - [-α⋅(-s′)] = -2⋅α⋅s′
+    # ΔV = [α⋅(-s)] - [α⋅s] = [α⋅s′] - [α⋅(-s′)] = +2⋅α⋅s′ for both spin species
     @. Vup_i = 2*α[i] * s_i′ + Vup_i
     @. Vdn_i = 2*α[i] * s_i′ + Vdn_i
 
@@ -417,8 +416,7 @@ function _reflection_update!(
     ΔSb = -2 * Δτ * α[i] * sum(s_i′)
 
     # update diagonal on-site energy matrix:
-    # ΔV_up = [α⋅(-s)]  - [α⋅s]  = [α⋅s′]  - [α⋅(-s′)]  = +2⋅α⋅s′
-    # ΔV_dn = [-α⋅(-s)] - [-α⋅s] = [-α⋅s′] - [-α⋅(-s′)] = -2⋅α⋅s′
+    # ΔV = [α⋅(-s)] - [α⋅s] = [α⋅s′] - [α⋅(-s′)] = +2⋅α⋅s′ for both spin species
     @. V_i = 2*α[i] * s_i′ + V_i
 
     # update propagator matrices
@@ -431,8 +429,8 @@ function _reflection_update!(
     logdetG′, sgndetG′ = calculate_equaltime_greens!(G′, fermion_greens_calculator_alt, B)
 
     # calculate acceptance probability P = exp(-ΔS) = exp(-ΔSb - ΔSf) = exp(-ΔSb - (Sf′ - Sf))
-    #                                    = exp(-ΔSb - (logdetGup′ + logdetGdn′ - logdetGup - logdetGdn))
-    #                                    = exp(-ΔSb + logdetGup + logdetGdn - logdetGup′ - logdetGdn′)
+    #                                    = exp(-ΔSb - 2⋅(logdetG′ - logdetG))
+    #                                    = exp(-ΔSb + 2⋅logdetG - 2⋅logdetG′)
     if isfinite(logdetG′)
         P_i = exp(-real(ΔSb) + 2*logdetG - 2*logdetG′)
     else

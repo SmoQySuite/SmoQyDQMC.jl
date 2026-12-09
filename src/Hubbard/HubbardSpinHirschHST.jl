@@ -35,7 +35,7 @@ struct HubbardSpinHirschHST{T,R} <: AbstractAsymHST{T,R}
     # each finite hubbard interaction
     U::Vector{R}
     
-    # cosh(α) = exp(Δτ|U|/2)
+    # HS coupling coefficient, cosh(Δτ⋅α) = exp(Δτ⋅U/2)
     α::Vector{T}
 
     # site index associated with each Hubbard U

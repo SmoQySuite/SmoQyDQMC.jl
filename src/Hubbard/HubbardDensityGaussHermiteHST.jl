@@ -6,10 +6,10 @@ This type represents a Hubbard-Stratonovich (HS) transformation for decoupling t
 where the introduced HS fields take on the four discrete values ``s \in \{ -2, -1, +1, +2 \}.``
 Note that the Hubbard interaction can be written in the density channel as
 ```math
-U(\hat{n}_{\uparrow}-\tfrac{1}{2})(\hat{n}_{\downarrow}-\tfrac{1}{2})=-\tfrac{U}{2}(\hat{n}_{\uparrow}+\hat{n}_{\downarrow}-1)^{2}-\tfrac{U}{4},
+U(\hat{n}_{\uparrow}-\tfrac{1}{2})(\hat{n}_{\downarrow}-\tfrac{1}{2})=\tfrac{U}{2}(\hat{n}_{\uparrow}+\hat{n}_{\downarrow}-1)^{2}-\tfrac{U}{4},
 ```
 different only by a constant energy offset ``-U/4`` which does not matter.
-Therefore, we can perform a Gauss-Hermite Hubbard-Statonovich transformation in the density channel as
+Therefore, we can perform a Gauss-Hermite Hubbard-Stratonovich transformation in the density channel as
 ```math
 e^{-\Delta\tau\left[\frac{U}{2}\right](\hat{n}_{\uparrow}+\hat{n}_{\downarrow}-1)^{2}}
  = \frac{1}{4}\sum_{s=\pm1,\pm2}e^{-S_{\text{GF}}(s)-\Delta\tau\hat{V}(s)}+\mathcal{O}\left((\Delta\tau U)^{4}\right)
@@ -105,8 +105,8 @@ function _initialize!(
     # make sure bosonic actions match
     @assert fermion_path_integral_up.Sb == fermion_path_integral_dn.Sb "$(fermion_path_integral_up.Sb) ≠ $(fermion_path_integral_dn.Sb)"
 
-    initialize!(fermion_path_integral_up, hst_parameters)
-    initialize!(fermion_path_integral_dn, hst_parameters)
+    _initialize!(fermion_path_integral_up, hst_parameters)
+    _initialize!(fermion_path_integral_dn, hst_parameters)
 
     return nothing
 end
@@ -157,6 +157,9 @@ function _local_updates!(
     # get on-site energy matrices for spin up and down electrons for all time slices
     Vup = fermion_path_integral_up.V
     Vdn = fermion_path_integral_dn.V
+
+    # shuffle the order in which orbitals/sites will be iterated over
+    shuffle!(rng, update_perm)
 
     # iterate over orbitals in the lattice
     for i in update_perm

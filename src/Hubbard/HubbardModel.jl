@@ -66,7 +66,12 @@ function HubbardModel(;
     U_mean::AbstractVector{T},
     U_std::AbstractVector{T} = zero(U_mean)
 ) where {T<:AbstractFloat}
-    
+
+    length(U_mean) == length(U_orbital) || throw(ArgumentError("length(U_mean) = $(length(U_mean)) must equal length(U_orbital) = $(length(U_orbital))."))
+    length(U_std) == length(U_orbital) || throw(ArgumentError("length(U_std) = $(length(U_std)) must equal length(U_orbital) = $(length(U_orbital))."))
+    allunique(U_orbital) || throw(ArgumentError("U_orbital = $(U_orbital) contains duplicate orbital IDs."))
+    all(>=(1), U_orbital) || throw(ArgumentError("U_orbital = $(U_orbital) contains orbital IDs less than 1."))
+
     return HubbardModel(ph_sym_form, U_orbital, U_mean, U_std)
 end
 
@@ -135,6 +140,9 @@ function HubbardParameters(;
     # number of orbitals with finite hubbard interaction in unit cell
     n_hubbard = length(hubbard_model.U_orbital_ids)
 
+    # make sure all orbital IDs exist in the unit cell
+    all(<=(unit_cell.n), U_orbital_ids) || throw(ArgumentError("HubbardModel orbital IDs $(U_orbital_ids) must be at most the number of orbitals in the unit cell, $(unit_cell.n)."))
+
     # number of unit cell in lattice
     N_unitcells = lattice.N
 
@@ -148,9 +156,6 @@ function HubbardParameters(;
     # reshape the allocated arrays
     U′     = reshape(U, (N_unitcells, n_hubbard))
     sites′ = reshape(sites, (N_unitcells, n_hubbard))
-
-    # total number of orbitals in lattice
-    N_orbitals = nsites(unit_cell, lattice)
 
     # iterate over orbitals in the unit cell with finite hubbard interaction
     for (n,o) in enumerate(U_orbital_ids)
