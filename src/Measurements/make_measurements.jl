@@ -1875,9 +1875,9 @@ function make_time_displaced_measurements!(
                 bond_0 = bonds[bond_id_0]
                 bond_1 = bonds[bond_id_1]
                 # get the effective hopping amplitudes for each of the two hopping ID's in question
-                tdn0 = @view tup[hopping_slices[hopping_id_0], Lτ]
+                tdn0 = @view tdn[hopping_slices[hopping_id_0], Lτ]
                 tdn0′ = reshape(tdn0, lattice.L...)
-                tup1 = @view tdn[hopping_slices[hopping_id_1], mod1(l,Lτ)]
+                tup1 = @view tup[hopping_slices[hopping_id_1], mod1(l,Lτ)]
                 tup1′ = reshape(tup1, lattice.L...)
                 # measure the current-current correlation
                 correlation_array = selectdim(correlations[i], D+1, l+1)
@@ -1903,7 +1903,7 @@ function make_time_displaced_measurements!(
                 bond_0 = bonds[bond_id_0]
                 bond_1 = bonds[bond_id_1]
                 # get the effective hopping amplitudes for each of the two hopping ID's in question
-                tup0 = @view tdn[hopping_slices[hopping_id_0], Lτ]
+                tup0 = @view tup[hopping_slices[hopping_id_0], Lτ]
                 tup0′ = reshape(tup0, lattice.L...)
                 tdn1 = @view tdn[hopping_slices[hopping_id_1], mod1(l,Lτ)]
                 tdn1′ = reshape(tdn1, lattice.L...)
@@ -2374,7 +2374,7 @@ function make_time_displaced_composite_measurements!(
                 bond_0 = bonds[bond_id_0]
                 bond_1 = bonds[bond_id_1]
                 # get the effective hopping amplitudes for each of the two hopping ID's in question
-                tup0 = @view tdn[hopping_slices[hopping_id_0], Lτ]
+                tup0 = @view tup[hopping_slices[hopping_id_0], Lτ]
                 tup0′ = reshape(tup0, lattice.L...)
                 tdn1 = @view tdn[hopping_slices[hopping_id_1], mod1(l,Lτ)]
                 tdn1′ = reshape(tdn1, lattice.L...)
