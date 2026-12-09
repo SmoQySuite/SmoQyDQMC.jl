@@ -80,6 +80,8 @@ function make_measurements!(
     if !isnothing(tight_binding_parameters)
         tight_binding_parameters_up = tight_binding_parameters
         tight_binding_parameters_dn = tight_binding_parameters
+    elseif isnothing(tight_binding_parameters_up) || isnothing(tight_binding_parameters_dn)
+        throw(ArgumentError("Either `tight_binding_parameters` or both `tight_binding_parameters_up` and `tight_binding_parameters_dn` must be specified."))
     end
 
     # calculate sign
@@ -132,10 +134,10 @@ function make_measurements!(
         tmp, pfft!
     )
 
-    # if there are time-displaced measurements to make
-    if length(time_displaced_correlations) > 0 || length(time_displaced_composite_correlations) > 0
+    # if there are time-displaced measurements that require the time-displaced fermion Green's functions
+    if _requires_time_displaced_greens(time_displaced_correlations, time_displaced_composite_correlations)
 
-        # make time-displaced correlation measurements for τ = l⋅Δτ = 0
+        # make time-displaced correlation measurements for τ = 0
         make_time_displaced_measurements!(
             time_displaced_correlations, 0, sgn,
             Gup, Gup_ττ, Gup_τ0, Gup_0τ, Gdn, Gdn_ττ, Gdn_τ0, Gdn_0τ,
@@ -143,7 +145,7 @@ function make_measurements!(
             fermion_path_integral_up, fermion_path_integral_dn
         )
 
-        # make time-displaced composite correlation measurements for τ = l⋅Δτ = 0
+        # make time-displaced composite correlation measurements for τ = 0
         make_time_displaced_composite_measurements!(
             time_displaced_composite_correlations, 0, sgn,
             Gup, Gup_ττ, Gup_τ0, Gup_0τ, Gdn, Gdn_ττ, Gdn_τ0, Gdn_0τ,
@@ -167,7 +169,7 @@ function make_measurements!(
                 fermion_path_integral_up, fermion_path_integral_dn
             )
 
-            # make time-displaced correlation measurements for τ = l⋅Δτ
+            # make time-displaced composite correlation measurements for τ = l⋅Δτ
             make_time_displaced_composite_measurements!(
                 time_displaced_composite_correlations, l, sgn,
                 Gup, Gup_ττ, Gup_τ0, Gup_0τ, Gdn, Gdn_ττ, Gdn_τ0, Gdn_0τ,
@@ -358,10 +360,10 @@ function make_measurements!(
         tmp, pfft!
     )
 
-    # if there are time-displaced measurements to make
-    if length(time_displaced_correlations) > 0 || length(time_displaced_composite_correlations) > 0
+    # if there are time-displaced measurements that require the time-displaced fermion Green's functions
+    if _requires_time_displaced_greens(time_displaced_correlations, time_displaced_composite_correlations)
 
-        # make time-displaced correlation measurements of τ = 0
+        # make time-displaced correlation measurements for τ = 0
         make_time_displaced_measurements!(
             time_displaced_correlations, 0, sgn,
             G, G_ττ, G_τ0, G_0τ, G, G_ττ, G_τ0, G_0τ,
@@ -369,7 +371,7 @@ function make_measurements!(
             fermion_path_integral, fermion_path_integral,
         )
 
-        # make time-displaced composite correlation measurements of τ = 0
+        # make time-displaced composite correlation measurements for τ = 0
         make_time_displaced_composite_measurements!(
             time_displaced_composite_correlations, 0, sgn,
             G, G_ττ, G_τ0, G_0τ, G, G_ττ, G_τ0, G_0τ,
@@ -384,7 +386,7 @@ function make_measurements!(
             # Propagate Green's function matrices to current imaginary time slice
             propagate_unequaltime_greens!(G_τ0, G_0τ, G_ττ, fermion_greens_calculator, B)
 
-            # make time-displaced correlation measurements of τ = l⋅Δτ
+            # make time-displaced correlation measurements for τ = l⋅Δτ
             make_time_displaced_measurements!(
                 time_displaced_correlations, l, sgn,
                 G, G_ττ, G_τ0, G_0τ, G, G_ττ, G_τ0, G_0τ,
@@ -392,7 +394,7 @@ function make_measurements!(
                 fermion_path_integral, fermion_path_integral
             )
 
-            # make time-displaced composite correlation measurements of τ = l⋅Δτ
+            # make time-displaced composite correlation measurements for τ = l⋅Δτ
             make_time_displaced_composite_measurements!(
                 time_displaced_composite_correlations, l, sgn,
                 G, G_ττ, G_τ0, G_0τ, G, G_ττ, G_τ0, G_0τ,
@@ -467,6 +469,33 @@ function make_measurements!(
     )
 
     return (logdetG, sgndetG, δG, δθ)
+end
+
+
+# Whether any of the time-displaced (or integrated) correlation measurements require the time-displaced
+# fermion Green's functions. The phonon Green's function is calculated directly from the phonon fields,
+# so if it is the only time-displaced correlation being measured, there is no need to calculate
+# the time-displaced fermion Green's functions.
+function _requires_time_displaced_greens(
+    time_displaced_correlations::Dict,
+    time_displaced_composite_correlations::Dict
+)
+
+    # check the standard time-displaced correlation measurements
+    for correlation in keys(time_displaced_correlations)
+        if correlation != "phonon_greens"
+            return true
+        end
+    end
+
+    # check the composite time-displaced correlation measurements
+    for name in keys(time_displaced_composite_correlations)
+        if time_displaced_composite_correlations[name].correlation != "phonon_greens"
+            return true
+        end
+    end
+
+    return false
 end
 
 
