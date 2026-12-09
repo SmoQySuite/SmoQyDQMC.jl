@@ -5,12 +5,12 @@ Defines the parameters for each phonon in the lattice, includes the phonon field
 
 # Fields
 
-- `nphonon::Int`: Number of type of phonon modes.
-- `Nphonon::Int`: Total number of phonon modes in finite lattice.
-- `M::Int`: Mass of each phonon mode.
-- `Ω::Int`: Frequency of each phonon mode.
-- `Ω4::Int`: Quartic phonon coefficient for each phonon mode.
-- `basis_vecs::Vector{Vector{E}}`: Basis vector for each of the `nphonon` types of phonon mode.`
+- `nphonon::Int`: Number of types of phonon modes.
+- `Nphonon::Int`: Total number of phonon modes in finite lattice, ordered as `Ncells*(mode-1) + cell`.
+- `M::Vector{E}`: Mass of each phonon mode.
+- `Ω::Vector{E}`: Frequency of each phonon mode.
+- `Ω4::Vector{E}`: Quartic phonon coefficient for each phonon mode.
+- `basis_vecs::Vector{Vector{E}}`: Basis vector for each of the `nphonon` types of phonon mode.
 """
 struct PhononParameters{E<:AbstractFloat}
 
@@ -55,7 +55,7 @@ function PhononParameters(;
     # get number of unit cells
     Ncells = lattice.N
 
-    # get the phonon mode defintions
+    # get the phonon mode definitions
     phonon_modes = electron_phonon_model.phonon_modes
 
     # get the number of phonon mode definitions
@@ -67,14 +67,14 @@ function PhononParameters(;
     # allocate array of masses for each phonon mode
     M = zeros(E,Nphonon)
 
-    # allocate array of phonon frequncies for each phonon mode
+    # allocate array of phonon frequencies for each phonon mode
     Ω = zeros(E,Nphonon)
 
     # allocate array of quartic coefficient for each phonon mode
     Ω4 = zeros(E,Nphonon)
 
     # get basis vectors
-    basis_vecs = [[phonon_modes.basis_vec...] for phonon_modes in phonon_modes]
+    basis_vecs = [[phonon_mode.basis_vec...] for phonon_mode in phonon_modes]
 
     # iterate over phonon modes
     phonon = 0 # phonon counter
@@ -87,7 +87,7 @@ function PhononParameters(;
             phonon += 1
             # assign phonon mass
             M[phonon] = phonon_mode.M
-            # assign phonon freuqency
+            # assign phonon frequency
             Ω[phonon] = phonon_mode.Ω_mean + phonon_mode.Ω_std * randn(rng)
             # assign quartic phonon coefficient
             Ω4[phonon] = phonon_mode.Ω4_mean + phonon_mode.Ω4_std * randn(rng)

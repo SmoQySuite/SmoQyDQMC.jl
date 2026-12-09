@@ -9,9 +9,10 @@ Defines the dispersive phonon coupling parameters in the lattice.
 - `Ndispersion::Int`: Number of dispersive couplings in the lattice.
 - `Ω::Vector{E}`: Frequency of dispersive phonon coupling.
 - `Ω4::Vector{E}`: Quartic coefficient for the phonon dispersion.
+- `ζ::Vector{Int}`: Sign ``\zeta = \pm 1`` determining whether the difference or sum of the phonon displacements appears in each dispersive coupling.
 - `dispersion_to_phonon::Matrix{Int}`: Pair of phonon modes in lattice coupled by dispersive coupling.
-- `init_phonon_to_coupling::Vector{Vector{Int}}`: Maps initial phonon mode to corresponding dispersive phonon coupling.
-- `final_phonon_to_coupling::Vector{Vector{Int}}`: Maps final phonon mode to corresponding dispersive phonon coupling.
+- `init_phonon_to_dispersion::Vector{Vector{Int}}`: Maps initial phonon mode to corresponding dispersive phonon coupling.
+- `final_phonon_to_dispersion::Vector{Vector{Int}}`: Maps final phonon mode to corresponding dispersive phonon coupling.
 """
 struct DispersionParameters{E<:AbstractFloat}
 
@@ -91,9 +92,24 @@ function DispersionParameters(;
             )
             for dispersion in phonon_dispersions
         ]
-        dispersion_to_phonon = build_neighbor_table(
-            dispersion_bonds, phonon_unit_cell, lattice
-        )
+        # Build a neighbor table treating each phonon mode as an orbital in phonon_unit_cell.
+        # Each column holds the pair of "sites" coupled by one dispersive coupling, where the
+        # sites are indexed as nphonon*(cell-1) + mode by LatticeUtilities.
+        dispersion_neighbor_table = build_neighbor_table(dispersion_bonds, phonon_unit_cell, lattice)
+
+        # The phonon fields are instead indexed as Ncells*(mode-1) + cell,
+        # so convert each site index in the neighbor table to the corresponding phonon index.
+        dispersion_to_phonon = similar(dispersion_neighbor_table)
+        for i in eachindex(dispersion_neighbor_table)
+            # site index in the neighbor table
+            site = dispersion_neighbor_table[i]
+            # unit cell containing the phonon
+            cell = site_to_unitcell(site, phonon_unit_cell)
+            # phonon mode ID
+            mode = site_to_orbital(site, phonon_unit_cell)
+            # index of the phonon in the phonon fields
+            dispersion_to_phonon[i] = Ncells * (mode - 1) + cell
+        end
 
         # allocate dispersive coupling coefficients
         Ω  = zeros(E, Ndispersion)

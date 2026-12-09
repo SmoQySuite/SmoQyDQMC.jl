@@ -6,11 +6,12 @@
 
 Evaluate the average dispersion energy
 ```math
-\epsilon_{\rm disp} = \frac{1}{2} M_{\rm red} \Omega^2 \langle(\hat{X}_i - \hat{X}_j)^2\rangle
-                    + \frac{1}{24} M{\rm red} \Omega_4^2 \langle(\hat{X}_i - \hat{X}_j)^4\rangle,
+\epsilon_{\rm disp} = M_{\rm red} \Omega^2 \langle(\hat{X}_i - \zeta \hat{X}_j)^2\rangle
+                    + \frac{1}{12} M_{\rm red} \Omega_4^2 \langle(\hat{X}_i - \zeta \hat{X}_j)^4\rangle,
 ```
 where ``M_{\rm red} = \frac{M_i M_j}{M_i + M_j}`` is the reduced mass, for the dispersive coupling
-definition specified by `dispersion_id`.
+definition specified by `dispersion_id`. This matches the definition of the dispersive
+phonon potential energy given in [`PhononDispersion`](@ref).
 """
 function measure_dispersion_energy(
     electron_phonon_parameters::ElectronPhononParameters{T,E},
@@ -61,7 +62,7 @@ function measure_dispersion_energy(
             # calculate the reduced mass M″ = (M⋅M′)/(M + M′)
             M″ = reduced_mass(M[p′], M[p])
             # calculate dispersive potential energy
-            ϵ_disp += M″*(Ω′[u]^2*Δx^2/2 + Ω4′[u]^2*Δx^4/12)
+            ϵ_disp += M″*(Ω′[u]^2*Δx^2 + Ω4′[u]^2*Δx^4/12)
         end
     end
 

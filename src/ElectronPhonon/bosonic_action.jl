@@ -149,7 +149,7 @@ function eval_holstein_action(
         # number of unit cells
         Nunitcells = Nholstein ÷ nholstein
         # iterate over imaginary time slices
-        @fastmath @inbounds for l in 1:Lτ
+        @inbounds for l in 1:Lτ
             # iterate over types of holstein couplings
             for h in 1:nholstein
                 # if particle-hole symmetric holstein term
@@ -158,10 +158,10 @@ function eval_holstein_action(
                     for i in 1:Nunitcells
                         # get the holstein coupling index
                         n = (h-1) * Nunitcells + i
+                        # get the phonon mode associated with the holstein coupling
+                        p = coupling_to_phonon[n]
                         # if finite phonon mass
-                        if isfinite(M[n])
-                            # get the phonon mode associated with the holstein coupling
-                            p = coupling_to_phonon[n]
+                        if isfinite(M[p])
                             # calculate the contribution to the potential energy
                             Sb -= Δτ * (α[n] * x[p,l] + α3[n] * x[p,l]^3)/2
                         end
@@ -317,7 +317,7 @@ function eval_derivative_holstein_action!(
     # check if there are holstein couplings
     if nholstein > 0
         # iterate over imaginary time slices
-        @fastmath @inbounds for l in 1:Lτ
+        @inbounds for l in 1:Lτ
             # number of unit cells
             Nunitcells = Nholstein ÷ nholstein
             # iterate over types of holstein couplings
@@ -328,10 +328,10 @@ function eval_derivative_holstein_action!(
                     for i in 1:Nunitcells
                         # get the holstein coupling index
                         n = (h-1) * Nunitcells + i
+                        # get the phonon mode associated with the holstein coupling
+                        p = coupling_to_phonon[n]
                         # if phonon mass is finite
-                        if isfinite(M[n])
-                            # get the phonon mode associated with the holstein coupling
-                            p = coupling_to_phonon[n]
+                        if isfinite(M[p])
                             # calculate the contribution to the potential energy
                             dSdx[p,l] -= Δτ * (α[n] + 3 * α3[n] * x[p,l]^2)/2
                         end

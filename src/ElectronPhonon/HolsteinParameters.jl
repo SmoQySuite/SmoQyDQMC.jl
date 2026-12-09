@@ -5,16 +5,16 @@ Defines the Holstein coupling parameters in lattice.
 
 # Fields
 
-- `nholstein::Int`: The number of type of holstein couplings.
+- `nholstein::Int`: The number of types of Holstein couplings.
 - `Nholstein::Int`: Total number of Holstein couplings in lattice.
-- `α::Vector{T}`: Linear Holstein coupling.
-- `α2::Vector{T}`: Quadratic Holstein coupling.
-- `α3::Vector{T}`: Cubic Holstein coupling.
-- `α4::Vector{T}`: Quartic Holstein coupling.
-- `ph_sym_form::Vector{Bool}`: If particle-hole symmetric form is used for Holstein coupling.
+- `α::Vector{E}`: Linear Holstein coupling.
+- `α2::Vector{E}`: Quadratic Holstein coupling.
+- `α3::Vector{E}`: Cubic Holstein coupling.
+- `α4::Vector{E}`: Quartic Holstein coupling.
+- `ph_sym_form::Vector{Bool}`: If particle-hole symmetric form is used for each type of Holstein coupling.
 - `coupling_to_site::Vector{Int}`: Maps each Holstein coupling in the lattice to the corresponding site in the lattice.
 - `coupling_to_phonon::Vector{Int}`: Maps each Holstein coupling in the lattice to the corresponding phonon mode.
-- `phonon_to_coupling::Vector{Vector{Int}}`: Maps each phonon model to correspond Holstein couplings.
+- `phonon_to_coupling::Vector{Vector{Int}}`: Maps each phonon mode to the corresponding Holstein couplings.
 """
 struct HolsteinParameters{E<:AbstractFloat}
 
@@ -202,7 +202,7 @@ function update!(
             for i in 1:Nholstein
                 # get the phonon mode associated with the phonon coupling
                 p = coupling_to_phonon[i]
-                # get the orbital/site whose denisty the phonon is coupling to
+                # get the orbital/site whose density the phonon is coupling to
                 s = coupling_to_site[i] # second row corresponds to site with density getting coupled to,
                                         # the first row give the site the phonon lives on, which we don't need here
                 # update diagonal on-site energy matrix

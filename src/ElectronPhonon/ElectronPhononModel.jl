@@ -1,12 +1,12 @@
 @doc raw"""
     PhononMode{E<:AbstractFloat}
 
-Defines a phonon mode ``\nu`` at location `\mathbf{r}_\nu` in the unit cell. Specifically, it defines the phonon Hamiltonian terms
+Defines a phonon mode ``\nu`` at location ``\mathbf{r}_\nu`` in the unit cell. Specifically, it defines the phonon Hamiltonian terms
 ```math
 \hat{H}_{{\rm ph}} = \sum_{\mathbf{i}}
   \left[
       \frac{1}{2} M_{\mathbf{i},\nu}\Omega_{\mathbf{i},\nu}^{2}\hat{X}_{\mathbf{i},\nu}^{2}
-    + \frac{1}{12}M_{\mathbf{i},\nu}\Omega_{4,\mathbf{i},\nu}^{2}\hat{X}_{\mathbf{i},\nu}^{4}
+    + \frac{1}{24}M_{\mathbf{i},\nu}\Omega_{4,\mathbf{i},\nu}^{2}\hat{X}_{\mathbf{i},\nu}^{4}
     + \frac{1}{2M_{\mathbf{i},\nu}}\hat{P}_{\mathbf{i},\nu}^{2}
   \right],
 ```
@@ -18,7 +18,7 @@ coefficient, and is distributed according to a normal distribution with mean `Ω
 # Fields
 
 - `basis_vec::SVector{D,E}`: Location ``\mathbf{r}_\nu`` of phonon mode in unit cell.
-- `M::E`:: The phonon mass ``M_{\mathbf{i},\nu}.``
+- `M::E`: The phonon mass ``M_{\mathbf{i},\nu}``, where `M = Inf` corresponds to a frozen phonon mode.
 - `Ω_mean::E`: Mean of normal distribution the phonon frequency ``\Omega_{\mathbf{i},\nu}`` is sampled from.
 - `Ω_std::E`: Standard deviation of normal distribution the phonon frequency ``\Omega_{\mathbf{i},\nu}`` is sampled from.
 - `Ω4_mean::E`: Mean of normal distribution the anharmonic coefficient ``\Omega_{4,\mathbf{i},\nu}`` is sampled from.
@@ -68,6 +68,8 @@ function PhononMode(;
     Ω4_std::E = 0.0,
 ) where {E<:AbstractFloat}
 
+    M > 0 || throw(ArgumentError("Phonon mass M = $M must be positive."))
+    Ω_mean >= 0 || throw(ArgumentError("Mean phonon frequency Ω_mean = $Ω_mean must be non-negative."))
     D = length(basis_vec)
     r = SVector{D,E}(basis_vec)
     return PhononMode{E,D}(r, M, Ω_mean, Ω_std, Ω4_mean, Ω4_std)
@@ -78,7 +80,7 @@ end
     HolsteinCoupling{E<:AbstractFloat, D}
 
 Defines a Holstein coupling between a specified phonon mode and orbital density.
-Specifically, if `ph_sym_form = true` then a the particle-hole symmetric form of the Holstein coupling given by
+Specifically, if `ph_sym_form = true` then the particle-hole symmetric form of the Holstein coupling given by
 ```math
 \begin{align*}
 H = \sum_{\mathbf{i}} \Big[ 
@@ -100,8 +102,8 @@ H = \sum_{\mathbf{i}} \Big[
 \Big]
 \end{align*}.
 ```
-In the above, ``\sigma`` specifies the sum, and the sum over ``\mathbf{i}`` runs over unit cells in the lattice.
-In the above ``\nu`` and ``\kappa`` specify the phonon mode orbital species IDs respectively, and ``\mathbf{r}`` is a static
+In the above, ``\sigma`` specifies the electron spin, and the sum over ``\mathbf{i}`` runs over unit cells in the lattice.
+In the above ``\nu`` and ``\kappa`` specify the phonon mode and orbital species IDs respectively, and ``\mathbf{r}`` is a static
 displacement in unit cells.
 
 # Fields
@@ -118,10 +120,6 @@ displacement in unit cells.
 - `α3_std::E`: Standard deviation of the cubic Holstein coupling coefficient ``\alpha_{3,\mathbf{i},(\mathbf{r},\kappa,\nu)}.``
 - `α4_mean::E`: Mean of the quartic Holstein coupling coefficient ``\alpha_{4,\mathbf{i},(\mathbf{r},\kappa,\nu)}.``
 - `α4_std::E`: Standard deviation of the quartic Holstein coupling coefficient ``\alpha_{4,\mathbf{i},(\mathbf{r},\kappa,\nu)}.``
-
-# Comment
-
-Note that the initial orbital `bond.orbital[1]` must match the orbital species associated with phonon mode [`PhononMode`](@ref) getting coupled to.
 """
 struct HolsteinCoupling{E<:AbstractFloat, D}
 
@@ -215,7 +213,7 @@ Specifically, it defines the SSH interaction term
     \left( \hat{X}_{\mathbf{i}+\mathbf{r},\kappa'} - \hat{X}_{\mathbf{i},\nu'}\right)^{n}\right) \right]
     \left( \hat{c}_{\sigma,\mathbf{i}+\mathbf{r},\kappa}^{\dagger}\hat{c}_{\sigma,\mathbf{i},\nu}+{\rm h.c.} \right),
 ```
-where ``\sigma`` specifies the sum, and the sum over ``\mathbf{i}`` runs over unit cells in the lattice.
+where ``\sigma`` specifies the electron spin, and the sum over ``\mathbf{i}`` runs over unit cells in the lattice.
 In the above ``\nu`` and ``\kappa`` IDs specify orbital species in the unit cell,
 and ``\kappa'`` and ``\nu'`` IDs specify the phonon modes getting coupled to.
 Finally, ``\mathbf{r}`` is a static displacement in unit cells in the direction of each lattice vector.
@@ -311,7 +309,7 @@ function SSHCoupling(;
 ) where {D, T<:Number, E<:AbstractFloat}
 
     # make sure there is already a hopping definition for the tight binding model corresponding to the ssh coupling
-    @assert bond in tight_binding_model.t_bonds
+    bond in tight_binding_model.t_bonds || throw(ArgumentError("There is no hopping in the tight binding model corresponding to the SSH coupling bond."))
 
     # get the bond ID
     bond_id = add_bond!(model_geometry, bond)
@@ -414,8 +412,8 @@ function PhononDispersion(;
     ζ::Int=1
 ) where {E<:AbstractFloat, D}
 
+    isone(abs(ζ)) || throw(ArgumentError("ζ = $ζ must equal ±1."))
     r = SVector{D,Int}(displacement)
-    @assert isone(abs(ζ))
     return PhononDispersion(phonon_ids, r, Ω_mean, Ω_std, Ω4_mean, Ω4_std, ζ)
 end
 
@@ -427,7 +425,7 @@ Defines an electron-phonon model.
 
 # Fields
 
-- `phonon_modes::Vector{PhononModes{E,D}}`: A vector of [`PhononMode`](@ref) definitions.
+- `phonon_modes::Vector{PhononMode{E,D}}`: A vector of [`PhononMode`](@ref) definitions.
 - `phonon_dispersions::Vector{PhononDispersion{E,D}}`: A vector of [`PhononDispersion`](@ref) definitions.
 - `holstein_couplings_up::Vector{HolsteinCoupling{E,D}}`: A vector of [`HolsteinCoupling`](@ref) definitions for spin-up.
 - `holstein_couplings_dn::Vector{HolsteinCoupling{E,D}}`: A vector of [`HolsteinCoupling`](@ref) definitions for spin-down.
@@ -477,27 +475,27 @@ function ElectronPhononModel(;
 ) where {T<:Number, E<:AbstractFloat, D}
 
     if isnothing(tight_binding_model) && isnothing(tight_binding_model_up) && isnothing(tight_binding_model_dn)
-        error("Tight Binding Model Improperly Specified.")
+        throw(ArgumentError("Either `tight_binding_model` or `tight_binding_model_up` and `tight_binding_model_dn` must be specified."))
     end
 
     phonon_modes = PhononMode{E,D}[]
     phonon_dispersions = PhononDispersion{E,D}[]
     holstein_couplings_up = HolsteinCoupling{E,D}[]
     holstein_couplings_dn = HolsteinCoupling{E,D}[]
-    ssh_coupldings_up = SSHCoupling{T,E,D}[]
-    ssh_coupldings_dn = SSHCoupling{T,E,D}[]
+    ssh_couplings_up = SSHCoupling{T,E,D}[]
+    ssh_couplings_dn = SSHCoupling{T,E,D}[]
 
     return ElectronPhononModel(
         phonon_modes,
         phonon_dispersions,
         holstein_couplings_up, holstein_couplings_dn,
-        ssh_coupldings_up, ssh_coupldings_dn
+        ssh_couplings_up, ssh_couplings_dn
     )
 end
 
 
 # print struct info in TOML format
-function Base.show(io::IO, ::MIME"text/plain", elphm::ElectronPhononModel{T,E,D}) where {T<:AbstractFloat,E,D}
+function Base.show(io::IO, ::MIME"text/plain", elphm::ElectronPhononModel{T,E,D}) where {T<:Number,E,D}
 
     @printf io "[ElectronPhononModel]\n\n"
     for (i, phonon_mode) in enumerate(elphm.phonon_modes)
@@ -526,182 +524,68 @@ function Base.show(io::IO, ::MIME"text/plain", elphm::ElectronPhononModel{T,E,D}
         @printf io "zeta          = %d\n\n" dispersion.ζ
     end
     for i in eachindex(elphm.holstein_couplings_up)
-
-        holstein_coupling_up = elphm.holstein_couplings_up[i]
-        @printf io "[[ElectronPhononModel.HolsteinCouplingUp]]\n\n"
-        @printf io "HOLSTEIN_ID     = %d\n" i
-        @printf io "PHONON_ID       = %d\n" holstein_coupling_up.phonon_id
-        @printf io "ORBITAL_ID      = %d\n" holstein_coupling_up.orbital_id
-        @printf io "displacement    = %s\n" string(holstein_coupling_up.displacement)
-        @printf io "alpha_mean      = %.6f\n" holstein_coupling_up.α_mean
-        @printf io "alpha_std       = %.6f\n" holstein_coupling_up.α_std
-        @printf io "alpha2_mean     = %.6f\n" holstein_coupling_up.α2_mean
-        @printf io "alpha2_std      = %.6f\n" holstein_coupling_up.α2_std
-        @printf io "alpha3_mean     = %.6f\n" holstein_coupling_up.α3_mean
-        @printf io "alpha3_std      = %.6f\n" holstein_coupling_up.α3_std
-        @printf io "alpha4_mean     = %.6f\n" holstein_coupling_up.α4_mean
-        @printf io "alpha4_std      = %.6f\n\n" holstein_coupling_up.α4_std
-
-        holstein_coupling_dn = elphm.holstein_couplings_dn[i]
-        @printf io "[[ElectronPhononModel.HolsteinCouplingDown]]\n\n"
-        @printf io "HOLSTEIN_ID     = %d\n" i
-        @printf io "PHONON_ID       = %d\n" holstein_coupling_dn.phonon_id
-        @printf io "ORBITAL_ID      = %d\n" holstein_coupling_dn.orbital_id
-        @printf io "displacement    = %s\n" string(holstein_coupling_dn.displacement)
-        @printf io "alpha_mean      = %.6f\n" holstein_coupling_dn.α_mean
-        @printf io "alpha_std       = %.6f\n" holstein_coupling_dn.α_std
-        @printf io "alpha2_mean     = %.6f\n" holstein_coupling_dn.α2_mean
-        @printf io "alpha2_std      = %.6f\n" holstein_coupling_dn.α2_std
-        @printf io "alpha3_mean     = %.6f\n" holstein_coupling_dn.α3_mean
-        @printf io "alpha3_std      = %.6f\n" holstein_coupling_dn.α3_std
-        @printf io "alpha4_mean     = %.6f\n" holstein_coupling_dn.α4_mean
-        @printf io "alpha4_std      = %.6f\n\n" holstein_coupling_dn.α4_std
+        _show_holstein_coupling(io, elphm.holstein_couplings_up[i], i, "Up")
+        _show_holstein_coupling(io, elphm.holstein_couplings_dn[i], i, "Down")
     end
     for i in eachindex(elphm.ssh_couplings_up)
-
-        ssh_coupling_up = elphm.ssh_couplings_up[i]
-        bond = ssh_coupling_up.bond
-        @printf io "[[ElectronPhononModel.SSHCouplingUp]]\n\n"
-        @printf io "SSH_ID       = %d\n" i
-        @printf io "PHONON_IDS   = [%d, %d]\n" ssh_coupling_up.phonon_ids[1] ssh_coupling_up.phonon_ids[2]
-        @printf io "BOND_ID      = %d\n" ssh_coupling_up.bond_id
-        @printf io "orbitals     = [%d, %d]\n" bond.orbitals[1] bond.orbitals[2]
-        @printf io "displacement = %s\n" string(bond.displacement)
-        @printf io "alpha_mean   = %.6f\n" ssh_coupling_up.α_mean
-        @printf io "alpha_std    = %.6f\n" ssh_coupling_up.α_std
-        @printf io "alpha2_mean  = %.6f\n" ssh_coupling_up.α2_mean
-        @printf io "alpha2_std   = %.6f\n" ssh_coupling_up.α2_std
-        @printf io "alpha3_mean  = %.6f\n" ssh_coupling_up.α3_mean
-        @printf io "alpha3_std   = %.6f\n" ssh_coupling_up.α3_std
-        @printf io "alpha4_mean  = %.6f\n" ssh_coupling_up.α4_mean
-        @printf io "alpha4_std   = %.6f\n\n" ssh_coupling_up.α4_std
-
-        ssh_coupling_dn = elphm.ssh_couplings_dn[i]
-        bond = ssh_coupling_dn.bond
-        @printf io "[[ElectronPhononModel.SSHCouplingDown]]\n\n"
-        @printf io "SSH_ID       = %d\n" i
-        @printf io "PHONON_IDS   = [%d, %d]\n" ssh_coupling_dn.phonon_ids[1] ssh_coupling_dn.phonon_ids[2]
-        @printf io "BOND_ID      = %d\n" ssh_coupling_dn.bond_id
-        @printf io "orbitals     = [%d, %d]\n" bond.orbitals[1] bond.orbitals[2]
-        @printf io "displacement = %s\n" string(bond.displacement)
-        @printf io "alpha_mean   = %.6f\n" ssh_coupling_dn.α_mean
-        @printf io "alpha_std    = %.6f\n" ssh_coupling_dn.α_std
-        @printf io "alpha2_mean  = %.6f\n" ssh_coupling_dn.α2_mean
-        @printf io "alpha2_std   = %.6f\n" ssh_coupling_dn.α2_std
-        @printf io "alpha3_mean  = %.6f\n" ssh_coupling_dn.α3_mean
-        @printf io "alpha3_std   = %.6f\n" ssh_coupling_dn.α3_std
-        @printf io "alpha4_mean  = %.6f\n" ssh_coupling_dn.α4_mean
-        @printf io "alpha4_std   = %.6f\n\n" ssh_coupling_dn.α4_std
+        _show_ssh_coupling(io, elphm.ssh_couplings_up[i], i, "Up")
+        _show_ssh_coupling(io, elphm.ssh_couplings_dn[i], i, "Down")
     end
 
     return nothing
 end
 
-# print struct info in TOML format
-function Base.show(io::IO, ::MIME"text/plain", elphm::ElectronPhononModel{T,E,D}) where {T<:Complex,E,D}
+# print a holstein coupling definition in TOML format
+function _show_holstein_coupling(io::IO, holstein_coupling::HolsteinCoupling, id::Int, spin::String)
 
-    @printf io "[ElectronPhononModel]\n\n"
-    for (i, phonon_mode) in enumerate(elphm.phonon_modes)
-        @printf io "[[ElectronPhononModel.PhononMode]]\n\n"
-        @printf io "PHONON_ID    = %d\n" i
-        @printf io "basis_vec = [%s]\n" string(round.(phonon_mode.basis_vec, digits=6))
-        if isfinite(phonon_mode.M)
-            @printf io "mass         = %.6f\n" phonon_mode.M
+    @printf io "[[ElectronPhononModel.HolsteinCoupling%s]]\n\n" spin
+    @printf io "HOLSTEIN_ID     = %d\n" id
+    @printf io "PHONON_ID       = %d\n" holstein_coupling.phonon_id
+    @printf io "ORBITAL_ID      = %d\n" holstein_coupling.orbital_id
+    @printf io "displacement    = %s\n" string(holstein_coupling.displacement)
+    @printf io "alpha_mean      = %.6f\n" holstein_coupling.α_mean
+    @printf io "alpha_std       = %.6f\n" holstein_coupling.α_std
+    @printf io "alpha2_mean     = %.6f\n" holstein_coupling.α2_mean
+    @printf io "alpha2_std      = %.6f\n" holstein_coupling.α2_std
+    @printf io "alpha3_mean     = %.6f\n" holstein_coupling.α3_mean
+    @printf io "alpha3_std      = %.6f\n" holstein_coupling.α3_std
+    @printf io "alpha4_mean     = %.6f\n" holstein_coupling.α4_mean
+    @printf io "alpha4_std      = %.6f\n\n" holstein_coupling.α4_std
+
+    return nothing
+end
+
+# print an ssh coupling definition in TOML format, where the real and imaginary parts
+# of the mean coupling constants are printed separately if the couplings are complex
+function _show_ssh_coupling(io::IO, ssh_coupling::SSHCoupling{T}, id::Int, spin::String) where {T<:Number}
+
+    # width of the key column
+    w = T <: Complex ? 17 : 13
+    key(name) = rpad(name, w)
+
+    bond = ssh_coupling.bond
+    @printf io "[[ElectronPhononModel.SSHCoupling%s]]\n\n" spin
+    @printf io "%s= %d\n" key("SSH_ID") id
+    @printf io "%s= [%d, %d]\n" key("PHONON_IDS") ssh_coupling.phonon_ids[1] ssh_coupling.phonon_ids[2]
+    @printf io "%s= %d\n" key("BOND_ID") ssh_coupling.bond_id
+    @printf io "%s= [%d, %d]\n" key("orbitals") bond.orbitals[1] bond.orbitals[2]
+    @printf io "%s= %s\n" key("displacement") string(bond.displacement)
+    coefficients = (
+        ("alpha",  ssh_coupling.α_mean,  ssh_coupling.α_std),
+        ("alpha2", ssh_coupling.α2_mean, ssh_coupling.α2_std),
+        ("alpha3", ssh_coupling.α3_mean, ssh_coupling.α3_std),
+        ("alpha4", ssh_coupling.α4_mean, ssh_coupling.α4_std),
+    )
+    for (name, mean, std) in coefficients
+        if T <: Complex
+            @printf io "%s= %.6f\n" key(name * "_mean_real") real(mean)
+            @printf io "%s= %.6f\n" key(name * "_mean_imag") imag(mean)
         else
-            @printf io "mass         = inf\n"
+            @printf io "%s= %.6f\n" key(name * "_mean") mean
         end
-        @printf io "omega_mean   = %.6f\n" phonon_mode.Ω_mean
-        @printf io "omega_std    = %.6f\n" phonon_mode.Ω_std
-        @printf io "omega_4_mean = %.6f\n" phonon_mode.Ω4_mean
-        @printf io "omega_4_std  = %.6f\n\n" phonon_mode.Ω4_std
+        @printf io "%s= %.6f\n" key(name * "_std") std
     end
-    for (i, dispersion) in enumerate(elphm.phonon_dispersions)
-        @printf io "[[ElectronPhononModel.PhononDispersion]]\n\n"
-        @printf io "DISPERSION_ID = %d\n" i
-        @printf io "PHONON_IDS    = [%d, %d]\n" dispersion.phonon_ids[1] dispersion.phonon_ids[2]
-        @printf io "displacement  = %s\n" string(dispersion.displacement)
-        @printf io "omega_mean    = %.6f\n" dispersion.Ω_mean
-        @printf io "omega_std     = %.6f\n" dispersion.Ω_std
-        @printf io "omega_4_mean  = %.6f\n" dispersion.Ω4_mean
-        @printf io "omega_4_std   = %.6f\n" dispersion.Ω4_std
-        @printf io "zeta          = %d\n\n" dispersion.ζ
-    end
-    for i in eachindex(elphm.holstein_couplings_up)
-
-        holstein_coupling_up = elphm.holstein_couplings_up[i]
-        @printf io "[[ElectronPhononModel.HolsteinCouplingUp]]\n\n"
-        @printf io "HOLSTEIN_ID     = %d\n" i
-        @printf io "PHONON_ID       = %d\n" holstein_coupling_up.phonon_id
-        @printf io "ORBITAL_ID      = %d\n" holstein_coupling_up.orbital_id
-        @printf io "displacement    = %s\n" string(holstein_coupling_up.displacement)
-        @printf io "alpha_mean      = %.6f\n" holstein_coupling_up.α_mean
-        @printf io "alpha_std       = %.6f\n" holstein_coupling_up.α_std
-        @printf io "alpha2_mean     = %.6f\n" holstein_coupling_up.α2_mean
-        @printf io "alpha2_std      = %.6f\n" holstein_coupling_up.α2_std
-        @printf io "alpha3_mean     = %.6f\n" holstein_coupling_up.α3_mean
-        @printf io "alpha3_std      = %.6f\n" holstein_coupling_up.α3_std
-        @printf io "alpha4_mean     = %.6f\n" holstein_coupling_up.α4_mean
-        @printf io "alpha4_std      = %.6f\n\n" holstein_coupling_up.α4_std
-
-        holstein_coupling_dn = elphm.holstein_couplings_dn[i]
-        @printf io "[[ElectronPhononModel.HolsteinCouplingDown]]\n\n"
-        @printf io "HOLSTEIN_ID     = %d\n" i
-        @printf io "PHONON_ID       = %d\n" holstein_coupling_dn.phonon_id
-        @printf io "ORBITAL_ID      = %d\n" holstein_coupling_dn.orbital_id
-        @printf io "displacement    = %s\n" string(holstein_coupling_dn.displacement)
-        @printf io "alpha_mean      = %.6f\n" holstein_coupling_dn.α_mean
-        @printf io "alpha_std       = %.6f\n" holstein_coupling_dn.α_std
-        @printf io "alpha2_mean     = %.6f\n" holstein_coupling_dn.α2_mean
-        @printf io "alpha2_std      = %.6f\n" holstein_coupling_dn.α2_std
-        @printf io "alpha3_mean     = %.6f\n" holstein_coupling_dn.α3_mean
-        @printf io "alpha3_std      = %.6f\n" holstein_coupling_dn.α3_std
-        @printf io "alpha4_mean     = %.6f\n" holstein_coupling_dn.α4_mean
-        @printf io "alpha4_std      = %.6f\n\n" holstein_coupling_dn.α4_std
-    end
-    for i in eachindex(elphm.ssh_couplings_up)
-
-        ssh_coupling_up = elphm.ssh_couplings_up[i]
-        bond = ssh_coupling_up.bond
-        @printf io "[[ElectronPhononModel.SSHCouplingUp]]\n\n"
-        @printf io "SSH_ID           = %d\n" i
-        @printf io "PHONON_IDS       = [%d, %d]\n" ssh_coupling_up.phonon_ids[1] ssh_coupling_up.phonon_ids[2]
-        @printf io "BOND_ID          = %d\n" ssh_coupling_up.bond_id
-        @printf io "orbitals         = [%d, %d]\n" bond.orbitals[1] bond.orbitals[2]
-        @printf io "displacement     = %s\n" string(bond.displacement)
-        @printf io "alpha_mean_real  = %.6f\n" real(ssh_coupling_up.α_mean)
-        @printf io "alpha_mean_imag  = %.6f\n" imag(ssh_coupling_up.α_mean)
-        @printf io "alpha_std        = %.6f\n" ssh_coupling_up.α_std
-        @printf io "alpha2_mean_real = %.6f\n" real(ssh_coupling_up.α2_mean)
-        @printf io "alpha2_mean_imag = %.6f\n" imag(ssh_coupling_up.α2_mean)
-        @printf io "alpha2_std       = %.6f\n" ssh_coupling_up.α2_std
-        @printf io "alpha3_mean_real = %.6f\n" real(ssh_coupling_up.α3_mean)
-        @printf io "alpha3_mean_imag = %.6f\n" imag(ssh_coupling_up.α3_mean)
-        @printf io "alpha3_std       = %.6f\n" ssh_coupling_up.α3_std
-        @printf io "alpha4_mean_real = %.6f\n" real(ssh_coupling_up.α4_mean)
-        @printf io "alpha4_mean_imag = %.6f\n" imag(ssh_coupling_up.α4_mean)
-        @printf io "alpha4_std       = %.6f\n\n" ssh_coupling_up.α4_std
-
-        ssh_coupling_dn = elphm.ssh_couplings_dn[i]
-        bond = ssh_coupling_dn.bond
-        @printf io "[[ElectronPhononModel.SSHCouplingDown]]\n\n"
-        @printf io "SSH_ID           = %d\n" i
-        @printf io "PHONON_IDS       = [%d, %d]\n" ssh_coupling_dn.phonon_ids[1] ssh_coupling_dn.phonon_ids[2]
-        @printf io "BOND_ID          = %d\n" ssh_coupling_dn.bond_id
-        @printf io "orbitals         = [%d, %d]\n" bond.orbitals[1] bond.orbitals[2]
-        @printf io "displacement     = %s\n" string(bond.displacement)
-        @printf io "alpha_mean_real  = %.6f\n" real(ssh_coupling_dn.α_mean)
-        @printf io "alpha_mean_imag  = %.6f\n" imag(ssh_coupling_dn.α_mean)
-        @printf io "alpha_std        = %.6f\n" ssh_coupling_dn.α_std
-        @printf io "alpha2_mean_real = %.6f\n" real(ssh_coupling_dn.α2_mean)
-        @printf io "alpha2_mean_imag = %.6f\n" imag(ssh_coupling_dn.α2_mean)
-        @printf io "alpha2_std       = %.6f\n" ssh_coupling_dn.α2_std
-        @printf io "alpha3_mean_real = %.6f\n" real(ssh_coupling_dn.α3_mean)
-        @printf io "alpha3_mean_imag = %.6f\n" imag(ssh_coupling_dn.α3_mean)
-        @printf io "alpha3_std       = %.6f\n" ssh_coupling_dn.α3_std
-        @printf io "alpha4_mean_real = %.6f\n" real(ssh_coupling_dn.α4_mean)
-        @printf io "alpha4_mean_imag = %.6f\n" imag(ssh_coupling_dn.α4_mean)
-        @printf io "alpha4_std       = %.6f\n\n" ssh_coupling_dn.α4_std
-    end
+    @printf io "\n"
 
     return nothing
 end
@@ -749,8 +633,8 @@ function add_phonon_dispersion!(;
     # get initial and final phonon modes that are coupled
     phonon_id_init, phonon_id_final = phonon_dispersion.phonon_ids
     N_ph = length(electron_phonon_model.phonon_modes)
-    @assert phonon_id_init > 0 && phonon_id_init <= N_ph "Initial phonon mode ID out of bounds."
-    @assert phonon_id_final > 0 && phonon_id_final <= N_ph "Final phonon mode ID out of bounds."
+    1 <= phonon_id_init <= N_ph || throw(ArgumentError("Initial phonon mode ID $phonon_id_init out of bounds."))
+    1 <= phonon_id_final <= N_ph || throw(ArgumentError("Final phonon mode ID $phonon_id_final out of bounds."))
 
     # record the phonon dispersion
     phonon_dispersions::Vector{PhononDispersion{E,D}} = electron_phonon_model.phonon_dispersions
@@ -785,16 +669,20 @@ function add_holstein_coupling!(;
     (; unit_cell) = model_geometry
     (; holstein_couplings_up, holstein_couplings_dn) = electron_phonon_model
 
-    # if spin-symmetric holstein coupling
-    if !isnothing(holstein_coupling_up) && !isnothing(holstein_coupling_dn)
+    # if spin-dependent holstein coupling
+    if !isnothing(holstein_coupling_up) && !isnothing(holstein_coupling_dn) && isnothing(holstein_coupling)
 
-        @assert holstein_coupling_up.orbital_id == holstein_coupling_dn.orbital_id
-        @assert holstein_coupling_up.phonon_id == holstein_coupling_dn.phonon_id
-        @assert holstein_coupling_up.displacement == holstein_coupling_dn.displacement
-    else
+        holstein_coupling_up.orbital_id == holstein_coupling_dn.orbital_id || throw(ArgumentError("Spin up and down Holstein coupling orbital IDs do not match."))
+        holstein_coupling_up.phonon_id == holstein_coupling_dn.phonon_id || throw(ArgumentError("Spin up and down Holstein coupling phonon IDs do not match."))
+        holstein_coupling_up.displacement == holstein_coupling_dn.displacement || throw(ArgumentError("Spin up and down Holstein coupling displacements do not match."))
+    # if spin-symmetric holstein coupling
+    elseif !isnothing(holstein_coupling) && isnothing(holstein_coupling_up) && isnothing(holstein_coupling_dn)
 
         holstein_coupling_up = holstein_coupling
         holstein_coupling_dn = holstein_coupling
+    else
+
+        throw(ArgumentError("Either `holstein_coupling` or both `holstein_coupling_up` and `holstein_coupling_dn` must be specified."))
     end
 
     # get number of orbitals in unit cell
@@ -804,8 +692,8 @@ function add_holstein_coupling!(;
     N_ph = length(electron_phonon_model.phonon_modes)
 
     # make sure phonon and orbital IDs are valid
-    @assert holstein_coupling_up.phonon_id > 0 && holstein_coupling_up.phonon_id <= N_ph "Phonon ID for Holstein coupling out of bounds."
-    @assert holstein_coupling_up.orbital_id > 0 && holstein_coupling_up.orbital_id <= N_orbitals "Orbital ID for Holstein coupling out of bounds."
+    1 <= holstein_coupling_up.phonon_id <= N_ph || throw(ArgumentError("Phonon ID $(holstein_coupling_up.phonon_id) for Holstein coupling out of bounds."))
+    1 <= holstein_coupling_up.orbital_id <= N_orbitals || throw(ArgumentError("Orbital ID $(holstein_coupling_up.orbital_id) for Holstein coupling out of bounds."))
 
     # record the holstein coupling
     push!(holstein_couplings_up, holstein_coupling_up)
@@ -846,8 +734,8 @@ function add_ssh_coupling!(;
     if (!isnothing(ssh_coupling_up)        && !isnothing(ssh_coupling_dn) &&
         !isnothing(tight_binding_model_up) && !isnothing(tight_binding_model_dn))
 
-        @assert ssh_coupling_up.bond == ssh_coupling_dn.bond "Spin Up and Down SSH Coupling Bonds Do Not Match."
-        @assert ssh_coupling_up.phonon_ids == ssh_coupling_dn.phonon_ids "Spin Up and Down SSH Coupling Phonon IDs Do Not Match."
+        ssh_coupling_up.bond == ssh_coupling_dn.bond || throw(ArgumentError("Spin up and down SSH coupling bonds do not match."))
+        ssh_coupling_up.phonon_ids == ssh_coupling_dn.phonon_ids || throw(ArgumentError("Spin up and down SSH coupling phonon IDs do not match."))
 
     elseif !isnothing(ssh_coupling) && !isnothing(tight_binding_model)
 
@@ -858,7 +746,7 @@ function add_ssh_coupling!(;
     
     else
 
-        error("SSH Coupling Not Consistently Specified.")
+        throw(ArgumentError("Either `ssh_coupling` and `tight_binding_model`, or `ssh_coupling_up`, `ssh_coupling_dn`, `tight_binding_model_up` and `tight_binding_model_dn` must be specified."))
     end
 
     ssh_couplings_up = electron_phonon_model.ssh_couplings_up
@@ -867,9 +755,13 @@ function add_ssh_coupling!(;
     tbm_bonds_dn = tight_binding_model_dn.t_bonds
     ssh_bond = ssh_coupling_up.bond
 
+    # make sure the phonon IDs are valid
+    N_ph = length(electron_phonon_model.phonon_modes)
+    all(id -> 1 <= id <= N_ph, ssh_coupling_up.phonon_ids) || throw(ArgumentError("Phonon IDs $(ssh_coupling_up.phonon_ids) for SSH coupling out of bounds."))
+
     # make sure a hopping already exists in the tight binding model for the ssh coupling
-    @assert ssh_bond in tbm_bonds_up "There is no corresponding hopping in the spin-up tight binding model for the SSH coupling."
-    @assert ssh_bond in tbm_bonds_dn "There is no corresponding hopping in the spin-down tight binding model for the SSH coupling."
+    ssh_bond in tbm_bonds_up || throw(ArgumentError("There is no corresponding hopping in the spin-up tight binding model for the SSH coupling."))
+    ssh_bond in tbm_bonds_dn || throw(ArgumentError("There is no corresponding hopping in the spin-down tight binding model for the SSH coupling."))
 
     # record the ssh_bond
     push!(ssh_couplings_up, ssh_coupling_up)

@@ -10,7 +10,7 @@ Defines the SSH coupling parameters in lattice.
 - `α::Vector{T}`: Linear SSH coupling.
 - `α2::Vector{T}`: Quadratic SSH coupling.
 - `α3::Vector{T}`: Cubic SSH coupling.
-- `α4::Vector{T}`: Quartic SSH coupling.`
+- `α4::Vector{T}`: Quartic SSH coupling.
 - `neighbor_table::Matrix{Int}`: Neighbor table to SSH coupling.
 - `coupling_to_phonon::Matrix{Int}`: Maps each SSH coupling onto that pair of coupled phonons.
 - `init_phonon_to_coupling::Vector{Vector{Int}}`: Maps initial phonon mode to corresponding SSH coupling(s).
@@ -82,7 +82,7 @@ function SSHParameters(;
     lattice = model_geometry.lattice
     unit_cell = model_geometry.unit_cell
 
-    # number holstein coupling definitions
+    # number of ssh coupling definitions
     nssh = length(ssh_couplings_up)
 
     if nssh>0
@@ -93,7 +93,7 @@ function SSHParameters(;
         # get the number of unit cells in the lattice
         Ncells = lattice.N
 
-        # total number of holstein couplings
+        # total number of ssh couplings
         Nssh = nssh * Ncells
 
         # get total number of phonon modes
