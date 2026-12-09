@@ -9,7 +9,7 @@ In this example we will work through simulating the Holstein model on a honeycom
 The Holstein Hamiltonian is given by
 ```math
 \begin{align*}
-\hat{H} = & -t \sum_{\langle i, j \rangle, \sigma} (\hat{c}^{\dagger}_{\sigma,i}, \hat{c}^{\phantom \dagger}_{\sigma,j} + {\rm h.c.})
+\hat{H} = & -t \sum_{\langle i, j \rangle, \sigma} (\hat{c}^{\dagger}_{\sigma,i} \hat{c}^{\phantom \dagger}_{\sigma,j} + {\rm h.c.})
 - \mu \sum_{i,\sigma} \hat{n}_{\sigma,i} \\
 & + \frac{1}{2} M \Omega^2 \sum_{i} \hat{X}_i^2 + \sum_i \frac{1}{2M} \hat{P}_i^2
 + \alpha \sum_i \hat{X}_i (\hat{n}_{\uparrow,i} + \hat{n}_{\downarrow,i} - 1)
@@ -17,7 +17,7 @@ The Holstein Hamiltonian is given by
 ```
 where ``\hat{c}^\dagger_{\sigma,i} \ (\hat{c}^{\phantom \dagger}_{\sigma,i})`` creates (annihilates) a spin ``\sigma``
 electron on site ``i`` in the lattice, and ``\hat{n}_{\sigma,i} = \hat{c}^\dagger_{\sigma,i} \hat{c}^{\phantom \dagger}_{\sigma,i}``
-is the spin-``\sigma`` electron number operator for site ``i``. Here ``\mu`` is the chemical potential and  ``t`` is the nearest-neighbor
+is the spin-``\sigma`` electron number operator for site ``i``. Here ``\mu`` is the chemical potential and ``t`` is the nearest-neighbor
 hopping amplitude, with the sum over ``\langle i,j \rangle`` denoting a sum over all nearest-neighbor pairs of sites.
 A local dispersionless phonon mode is then placed on each site in the lattice, with ``\hat{X}_i`` and ``\hat{P}_i`` the corresponding
 phonon position and momentum operator on site ``i`` in the lattice. The phonon mass and energy are denoted ``M`` and ``\Omega`` respectively.
@@ -38,7 +38,7 @@ using Printf
 ````
 
 ## Specify simulation parameters
-The entire main body of the simulation we will wrapped in a top-level function named `run_simulation`
+The entire main body of the simulation will be wrapped in a top-level function named `run_simulation`
 that will take as keyword arguments various model and simulation parameters that we may want to change.
 The function arguments with default values are ones that are typically left unchanged between simulations.
 
@@ -111,7 +111,7 @@ The important metadata within the simulation will be recorded in the `metadata` 
     metadata["seed"] = seed
 ````
 
-Here we also update variables to keep track of the acceptance rates for the various types of Monte Carlo updates
+Here we also initialize variables to keep track of the acceptance rates for the various types of Monte Carlo updates
 that will be performed during the simulation. This will be discussed in more detail in later sections of the tutorial.
 
 ````julia
@@ -121,8 +121,8 @@ that will be performed during the simulation. This will be discussed in more det
 ````
 
 ## Initialize model
-The next step is define the model we wish to simulate.
-In this example the relevant model parameters the phonon energy ``\Omega`` (`Ω`), electron-phonon coupling ``\alpha`` (`α`),
+The next step is to define the model we wish to simulate.
+In this example the relevant model parameters are the phonon energy ``\Omega`` (`Ω`), electron-phonon coupling ``\alpha`` (`α`),
 chemical potential ``\mu`` (`μ`), and lattice size ``L`` (`L`).
 The nearest-neighbor hopping amplitude and phonon mass are normalized to unity, ``t = M = 1``.
 
@@ -196,11 +196,11 @@ Now we need to initialize the electron-phonon part of the Hamiltonian with the [
     )
 ````
 
-Then we need to define and add two types phonon modes to the model, one for each orbital in the Honeycomb unit cell,
+Then we need to define and add two types of phonon modes to the model, one for each orbital in the Honeycomb unit cell,
 using the [`PhononMode`](@ref) type and [`add_phonon_mode!`](@ref) function.
 
 ````julia
-    # Define a dispersionless electron-phonon mode to live on each site in the lattice.
+    # Define a dispersionless electron-phonon mode to live on the first sublattice.
     phonon_1 = PhononMode(
         basis_vec = r1,
         Ω_mean = Ω
@@ -225,10 +225,10 @@ using the [`PhononMode`](@ref) type and [`add_phonon_mode!`](@ref) function.
     )
 ````
 
-Now we need to define and add a local Holstein couplings to our model for each of the two phonon modes
+Now we need to define and add local Holstein couplings to our model for each of the two phonon modes
 in each unit cell using the [`HolsteinCoupling`](@ref) type and [`add_holstein_coupling!`](@ref) function.
 Here, when initializing the [`HolsteinCoupling`](@ref) type the boolean `ph_sym_form` keyword argument
-indicates whether the particle-hole symmetric form (`ph_sym_form = true`) the Holstein interaction
+indicates whether the particle-hole symmetric form (`ph_sym_form = true`) of the Holstein interaction
 ``\alpha \hat{X}_i \left(\hat{n}_{\sigma,i} - \frac{1}{2}\right)`` is used, or the form
 ``\alpha \hat{X}_i \hat{n}_{\sigma,i}`` is used (`ph_sym_form = false`).
 
@@ -288,7 +288,7 @@ To clarify, both the [`TightBindingModel`](@ref) and [`ElectronPhononModel`](@re
 defining the model in a translationally invariant way. As [SmoQyDQMC.jl](https://github.com/SmoQySuite/SmoQyDQMC.jl.git) supports
 random disorder in the terms appearing in the Hamiltonian, it is necessary to initialize separate parameter values for each unit cell in the lattice.
 For instance, we need to initialize a separate number to represent the on-site energy for each orbital in our finite lattice.
-To do so we need to initialize instance of the [`TightBindingParameters`](@ref) and [`ElectronPhononParameters`](@ref) types, which will contain the
+To do so, we need to initialize instances of the [`TightBindingParameters`](@ref) and [`ElectronPhononParameters`](@ref) types, which will contain the
 Hamiltonian parameters associated with the finite lattice. Additionally, the array storing the phonon field configuration that will be sampled during the
 simulation is stored in the `electron_phonon_parameters.x` matrix; for more information refer to [Accessing the Phonon Fields Directly](@ref).
 
@@ -332,19 +332,19 @@ For more information refer to [here.](@ref hubbard_square_initialize_measurement
         correlation = "greens",
         time_displaced = true,
         pairs = [
-            # Measure green's functions for all pairs or orbitals.
+            # Measure Green's functions for all pairs of orbitals.
             (1, 1), (2, 2), (1, 2)
         ]
     )
 
-    # Initialize the single-particle electron Green's function measurement.
+    # Initialize the phonon Green's function measurement.
     initialize_correlation_measurements!(
         measurement_container = measurement_container,
         model_geometry = model_geometry,
         correlation = "phonon_greens",
         time_displaced = true,
         pairs = [
-            # Measure green's functions for all pairs of modes.
+            # Measure Green's functions for all pairs of modes.
             (1, 1), (2, 2), (1, 2)
         ]
     )
@@ -416,7 +416,7 @@ where
 ```math
 \hat{\Phi}_{\mathbf{i}}(\tau) = \hat{n}_{\mathbf{i},A}(\tau) - \hat{n}_{\mathbf{i},B}(\tau)
 ```
-and ``\hat{n}_{\mathbf{i},\gamma} = (\hat{n}_{\uparrow,\mathbf{i},o} + \hat{n}_{\downarrow,\mathbf{i},o})`` is the total electron number
+and ``\hat{n}_{\mathbf{i},\gamma} = (\hat{n}_{\uparrow,\mathbf{i},\gamma} + \hat{n}_{\downarrow,\mathbf{i},\gamma})`` is the total electron number
 operator for orbital ``\gamma \in \{A,B\}`` in unit cell ``\mathbf{i}``.
 It is then also useful to calculate the corresponding structure factor ``S_\text{cdw}(\mathbf{q},\tau)`` and susceptibility ``\chi_\text{cdw}(\mathbf{q}).``
 Again, this can all be easily calculated using the [`initialize_composite_correlation_measurement!`](@ref) function, as shown below.
@@ -437,9 +437,9 @@ Again, this can all be easily calculated using the [`initialize_composite_correl
 ````
 
 ## Setup DQMC simulation
-This section of the code sets up the DQMC simulation by allocating the initializing the relevant types and arrays we will need in the simulation.
+This section of the code sets up the DQMC simulation by allocating and initializing the relevant types and arrays we will need in the simulation.
 
-This section of code is perhaps the most opaque and difficult to understand, and will be discussed in more detail once written.
+This section of code is perhaps the most opaque and difficult to understand.
 That said, you do not need to fully comprehend everything that goes on in this section as most of it is fairly boilerplate,
 and will not need to be changed much once written.
 This is true even if you want to modify this script to perform a DQMC simulation for a different Hamiltonian.
@@ -464,7 +464,7 @@ For more information refer to [here](@ref hubbard_square_setup_dqmc).
     # Allocate equal-time electron Green's function matrix.
     G = zeros(eltype(B[1]), size(B[1]))
 
-    # Initialize electron Green's function matrix, also calculating the matrix determinant as the same time.
+    # Initialize electron Green's function matrix, also calculating the matrix determinant at the same time.
     logdetG, sgndetG = dqmcf.calculate_equaltime_greens!(G, fermion_greens_calculator)
 
     # Allocate matrices for various time-displaced Green's function matrices.
@@ -472,23 +472,23 @@ For more information refer to [here](@ref hubbard_square_setup_dqmc).
     G_τ0 = similar(G) # G(τ,0)
     G_0τ = similar(G) # G(0,τ)
 
-    # Initialize diagnostic parameters to asses numerical stability.
+    # Initialize diagnostic parameters to assess numerical stability.
     δG = zero(logdetG)
     δθ = zero(logdetG)
 ````
 
-## [Setup EFA-HMC Updates](@id holstein_square_efa-hmc_updates)
+## [Setup EFA-HMC Updates](@id holstein_honeycomb_efa-hmc_updates)
 Before we begin the simulation, we also want to initialize an instance of the [`EFAHMCUpdater`](@ref) type,
 which will be used to perform hybrid Monte Carlo (HMC) updates to the phonon fields that use
-exact fourier acceleration (EFA) to further reduce autocorrelation times.
+exact Fourier acceleration (EFA) to further reduce autocorrelation times.
 
 The two main parameters that need to be specified are the time-step size ``\Delta t`` and number of time-steps ``N_t``
 performed in the HMC update, with the corresponding integrated trajectory time then equalling ``T_t = N_t \cdot \Delta t.``
-Note that the computational cost of an HMC update is linearly proportional to ``N_t,`` while the acceptance rate is
-approximately proportional to ``1/(\Delta t)^2.``
+Note that the computational cost of an HMC update is linearly proportional to ``N_t,`` while the acceptance rate
+increases as ``\Delta t`` is reduced, as the error in the energy accumulated over a trajectory scales as ``(\Delta t)^2.``
 
 [Previous studies](https://arxiv.org/abs/2404.09723) have shown that a good place to start
-with the integrated trajectory time ``T_t`` is a quarter the period associated with the bare phonon frequency,
+with the integrated trajectory time ``T_t`` is a quarter of the period associated with the bare phonon frequency,
 ``T_t \approx \frac{1}{4} \left( \frac{2\pi}{\Omega} \right) = \pi/(2\Omega).`` However, in our implementation we effectively normalize all of the
 bare phonon frequencies to unity in the dynamics. Therefore, a good choice for the trajectory time in our implementation is simply ``T_t = \pi/2``.
 Therefore, in most cases you simply need to select a value for ``N_t`` and then use the default assigned time-step ``\Delta t = \pi / (2 N_t)``,
@@ -496,13 +496,13 @@ such that the trajectory length is held fixed at ``T_t = \pi/2``.
 With this convention the computational cost of performing updates still increases linearly with ``N_t``, but the acceptance rate also increases with ``N_t``.
 Note that it can be important to keep the acceptance rate for the HMC updates above ``\sim 90\%`` to avoid numerical instabilities from occurring.
 
-Based on user experience, a good (conservative) starting place is to set the number of time-steps to ``N_t \approx 10.``
+Based on user experience, a good (conservative) starting place is to set the number of time-steps to ``N_t \approx 8`` to ``10``.
 Then, if the acceptance rate is too low you increase ``N_t,`` which implicitly results in a reduction of ``\Delta t.``
 Conversely, if the acceptance rate is very high ``(\gtrsim 99 \% )`` it may be useful to decrease ``N_t``,
 thereby increasing ``\Delta t,`` as this will reduce the computational cost of performing an EFA-HMC update.
 
 ````julia
-    # Initialize Hamiltonian/Hybrid monte carlo (HMC) updater.
+    # Initialize Hamiltonian/Hybrid Monte Carlo (HMC) updater.
     hmc_updater = EFAHMCUpdater(
         electron_phonon_parameters = electron_phonon_parameters,
         G = G, Nt = Nt, Δt = π/(2*Nt) # Δt argument is optional
@@ -540,7 +540,7 @@ the [`hmc_update!`](@ref) function below, we will also perform reflection and sw
             B = B, rng = rng
         )
 
-        # Record whether the reflection update was accepted or rejected.
+        # Record whether the swap update was accepted or rejected.
         metadata["swap_acceptance_rate"] += accepted
 
         # Perform an HMC update.
@@ -594,7 +594,7 @@ structure of this part of the code, refer to [here](@ref hubbard_square_make_mea
             B = B, rng = rng
         )
 
-        # Record whether the reflection update was accepted or rejected.
+        # Record whether the swap update was accepted or rejected.
         metadata["swap_acceptance_rate"] += accepted
 
         # Perform an HMC update.
@@ -620,7 +620,7 @@ structure of this part of the code, refer to [here](@ref hubbard_square_make_mea
             coupling_parameters = (electron_phonon_parameters,)
         )
 
-        # Write the bin-averaged measurements to file if update ÷ bin_size == 0.
+        # Write the bin-averaged measurements to file once bin_size measurements have been accumulated.
         write_measurements!(
             measurement_container = measurement_container,
             simulation_info = simulation_info,
@@ -667,14 +667,14 @@ In this final section of code we post-process the binned data.
 This includes calculating the final estimates for the mean and error of all measured observables,
 which will be written to an HDF5 file using the [`process_measurements`](@ref) function.
 Inside this function the binned data gets further re-binned into `n_bins`,
-where `n_bins` is any positive integer satisfying the constraints `(N_bins ≥ n_bin)` and `(N_bins % n_bins == 0)`.
+where `n_bins` is any positive integer satisfying the constraints `(N_bins ≥ n_bins)` and `(N_bins % n_bins == 0)`.
 Note that the [`process_measurements`](@ref) function has many additional keyword arguments that can be used to control the output.
 For instance, in this example in addition to writing the statistics to an HDF5 file, we also export the statistics to CSV files
 by setting `export_to_csv = true`, with additional keyword arguments controlling the formatting of the CSV files.
-Again, for more information on how to interpret the output refer the [Simulation Output Overview](@ref) page.
+Again, for more information on how to interpret the output refer to the [Simulation Output Overview](@ref) page.
 
 ````julia
-    # Process the simulation results, calculating final error bars for all measurements.
+    # Process the simulation results, calculating final error bars for all measurements,
     # writing final statistics to CSV files.
     process_measurements(
         datafolder = simulation_info.datafolder,
@@ -690,20 +690,20 @@ A common measurement that needs to be computed at the end of a DQMC simulation i
 ratio with respect to the ordering wave-vector for a specified type of structure factor measured during the simulation.
 In the case of the honeycomb Holstein model, we are interested in measuring the correlation ratio
 ```math
-R_\text{cdw}(0) = 1 - \frac{1}{4} \sum_{\delta\mathbf{q}} \frac{S_\text{cdw}(0 + \delta\mathbf{q})}{S_\text{cdw}(0)}
+R_\text{cdw}(0) = 1 - \frac{1}{6} \sum_{\delta\mathbf{q}} \frac{S_\text{cdw}(0 + \delta\mathbf{q})}{S_\text{cdw}(0)}
 ```
-with respect to the equal-time charge density wave (CDW) structure factor ``S_\text{cdw}(0)``, where ````S_\text{cdw}(q)``` is
+with respect to the equal-time charge density wave (CDW) structure factor ``S_\text{cdw}(0)``, where ``S_\text{cdw}(\mathbf{q})`` is the
 equal-time structure factor corresponding to the composite correlation function ``C_\text{cdw}(\mathbf{r},\tau)`` defined earlier in this tutorial.
 Note that the CDW ordering wave-vector is ``\mathbf{Q}_\text{cdw} = 0`` in this case, which describes the electrons preferentially
 localizing on one of the two sub-lattices of the honeycomb lattice.
-The sum over ``\delta\mathbf{q}`` runs over the four wave-vectors that neighbor ``\mathbf{Q}_\text{cdw} = 0.``
+The sum over ``\delta\mathbf{q}`` runs over the six wave-vectors that neighbor ``\mathbf{Q}_\text{cdw} = 0.``
 
-Here we use the [`compute_composite_correlation_ratio`](@ref) function to compute to compute this correlation ratio.
-Note that the ``\mathbf{Q}_\text{cdw} = 0`` is specified using the `q_point` keyword argument, and the four neighboring wave-vectors
+Here we use the [`compute_composite_correlation_ratio`](@ref) function to compute this correlation ratio.
+Note that the ``\mathbf{Q}_\text{cdw} = 0`` is specified using the `q_point` keyword argument, and the six neighboring wave-vectors
 ``\delta\mathbf{q}`` are specified using the `q_neighbors` keyword argument.
 These wave-vectors are specified using the convention described [here](@ref vector_reporting_conventions) in the [Simulation Output Overview](@ref) page.
 Note that because the honeycomb lattice has a ``C_6`` rotation symmetry, each wave-vector in momentum-space has six nearest-neighbor wave-vectors.
-Below we specify all six wave-vectors that neighbor the ``\mathbf{Q}_\text{cdw} = 0`` wave-vector ordering wave-vector, accounting for the fact
+Below we specify all six wave-vectors that neighbor the ``\mathbf{Q}_\text{cdw} = 0`` ordering wave-vector, accounting for the fact
 that the Brillouin zone is periodic in the reciprocal lattice vectors.
 
 ````julia
@@ -724,7 +724,7 @@ Next, we record the measurement in the `metadata` dictionary, and then write a n
 contains this new information using the [`save_simulation_info`](@ref) function.
 
 ````julia
-    # Record the AFM correlation ratio mean and standard deviation.
+    # Record the CDW correlation ratio mean and standard deviation.
     metadata["Rcdw_mean_real"] = real(Rcdw)
     metadata["Rcdw_mean_imag"] = imag(Rcdw)
     metadata["Rcdw_std"]       = ΔRcdw
@@ -733,7 +733,7 @@ contains this new information using the [`save_simulation_info`](@ref) function.
     save_simulation_info(simulation_info, metadata)
 ````
 
-Note that as long as the binned data persists the [`process_measurements`](@ref) and [`compute_correlation_ratio`](@ref)
+Note that as long as the binned data persists the [`process_measurements`](@ref) and [`compute_composite_correlation_ratio`](@ref)
 functions can be rerun to recompute the final statistics for the measurements without needing to rerun the simulation.
 
 ````julia
@@ -770,11 +770,11 @@ For instance, the command
 ```
 > julia holstein_honeycomb.jl 1 1.0 1.5 0.0 3 4.0 5000 10000 100
 ```
-runs a DQMC simulation of a Holstein model on a ``3 \times 3`` unit cell (`N = 2 \times 3^2 = 18` site) honeycomb lattice
+runs a DQMC simulation of a Holstein model on a ``3 \times 3`` unit cell (``N = 2 \times 3^2 = 18`` site) honeycomb lattice
 at half-filling ``(\mu = 0)`` and inverse temperature ``\beta = 4.0``.
 The phonon energy is set to ``\Omega = 1.0`` and the electron-phonon coupling is set to ``\alpha = 1.5.``
 In the DQMC simulation, 5,000 EFA-HMC, reflection and swap updates are performed to thermalize the system.
-Then an additional 10,000 such updates are performed, after each of set of which measurements are made.
+Then an additional 10,000 such updates are performed, after each of which measurements are made.
 During the simulation, bin-averaged measurements are written to file 100 times,
 with each bin of data containing the average of 10,000/100 = 100 sequential measurements.
 

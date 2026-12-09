@@ -10,7 +10,7 @@ In this tutorial we demonstrate how to introduce checkpointing to the previous
 resumed if terminated prior to completion.
 
 ## Import packages
-No changes need to made to this section of the code from the previous
+No changes need to be made to this section of the code from the previous
 [2b) Honeycomb Holstein Model with MPI Parallelization](@ref) tutorial.
 
 ````julia
@@ -59,7 +59,7 @@ function run_simulation(
 
 ## Initialize simulation
 We need to make a few modifications to this portion of the code as compared to the previous tutorial
-in order for checkpointing to work. First, we record need to record the simulation start time,
+in order for checkpointing to work. First, we need to record the simulation start time,
 which we do by initializing a variable `start_timestamp = time()`.
 Second, we need to convert the `checkpoint_freq` and `runtime_limit` from hours to seconds.
 
@@ -102,7 +102,7 @@ Therefore, the section of code immediately below handles the case that we are st
 
 We also introduce and initialize two new variables `n_therm = 1` and `n_measurements = 1` which will keep track
 of how many rounds of thermalization and measurement updates have been performed. These two variables will
-needed to be included in the checkpoint files we write later in the simulation, as they will indicate
+need to be included in the checkpoint files we write later in the simulation, as they will indicate
 where to resume a previously terminated simulation.
 
 ````julia
@@ -137,7 +137,7 @@ where to resume a previously terminated simulation.
 ````
 
 ## Initialize model
-No changes need to made to this section of the code from the previous
+No changes need to be made to this section of the code from the previous
 [2b) Honeycomb Holstein Model with MPI Parallelization](@ref) tutorial.
 
 ````julia
@@ -201,7 +201,7 @@ No changes need to made to this section of the code from the previous
             tight_binding_model = tight_binding_model
         )
 
-        # Define a dispersionless electron-phonon mode to live on each site in the lattice.
+        # Define a dispersionless electron-phonon mode to live on the first sublattice.
         phonon_1 = PhononMode(
             basis_vec = r1,
             Ω_mean = Ω
@@ -270,7 +270,7 @@ No changes need to made to this section of the code from the previous
 ````
 
 ## Initialize model parameters
-No changes need to made to this section of the code from the previous
+No changes need to be made to this section of the code from the previous
 [2b) Honeycomb Holstein Model with MPI Parallelization](@ref) tutorial.
 
 ````julia
@@ -292,7 +292,7 @@ No changes need to made to this section of the code from the previous
 ````
 
 ## Initialize measurements
-No changes need to made to this section of the code from the previous
+No changes need to be made to this section of the code from the previous
 [2b) Honeycomb Holstein Model with MPI Parallelization](@ref) tutorial.
 
 ````julia
@@ -312,19 +312,19 @@ No changes need to made to this section of the code from the previous
             correlation = "greens",
             time_displaced = true,
             pairs = [
-                # Measure green's functions for all pairs or orbitals.
+                # Measure Green's functions for all pairs of orbitals.
                 (1, 1), (2, 2), (1, 2)
             ]
         )
 
-        # Initialize the single-particle electron Green's function measurement.
+        # Initialize the phonon Green's function measurement.
         initialize_correlation_measurements!(
             measurement_container = measurement_container,
             model_geometry = model_geometry,
             correlation = "phonon_greens",
             time_displaced = true,
             pairs = [
-                # Measure green's functions for all pairs of modes.
+                # Measure Green's functions for all pairs of modes.
                 (1, 1), (2, 2), (1, 2)
             ]
         )
@@ -395,7 +395,7 @@ No changes need to made to this section of the code from the previous
 ## Write first checkpoint
 This section of code needs to be added so that a first checkpoint file is written before
 beginning a new simulation. We do this using the [`write_jld2_checkpoint`](@ref) function.
-This function all return the epoch timestamp `checkpoint_timestamp` corresponding to when
+This function also returns the epoch timestamp `checkpoint_timestamp` corresponding to when
 the checkpoint file was written.
 
 ````julia
@@ -439,7 +439,7 @@ We then extract the contents of the checkpoint file from the `checkpoint` dictio
 ````
 
 ## Setup DQMC simulation
-No changes need to made to this section of the code from the previous
+No changes need to be made to this section of the code from the previous
 [2b) Honeycomb Holstein Model with MPI Parallelization](@ref) tutorial.
 
 ````julia
@@ -461,7 +461,7 @@ No changes need to made to this section of the code from the previous
     # Allocate equal-time electron Green's function matrix.
     G = zeros(eltype(B[1]), size(B[1]))
 
-    # Initialize electron Green's function matrix, also calculating the matrix determinant as the same time.
+    # Initialize electron Green's function matrix, also calculating the matrix determinant at the same time.
     logdetG, sgndetG = dqmcf.calculate_equaltime_greens!(G, fermion_greens_calculator)
 
     # Allocate matrices for various time-displaced Green's function matrices.
@@ -469,17 +469,17 @@ No changes need to made to this section of the code from the previous
     G_τ0 = similar(G) # G(τ,0)
     G_0τ = similar(G) # G(0,τ)
 
-    # Initialize diagnostic parameters to asses numerical stability.
+    # Initialize diagnostic parameters to assess numerical stability.
     δG = zero(logdetG)
     δθ = zero(logdetG)
 ````
 
 ## Setup EFA-HMC Updates
-No changes need to made to this section of the code from the previous
+No changes need to be made to this section of the code from the previous
 [2b) Honeycomb Holstein Model with MPI Parallelization](@ref) tutorial.
 
 ````julia
-    # Initialize Hamiltonian/Hybrid monte carlo (HMC) updater.
+    # Initialize Hamiltonian/Hybrid Monte Carlo (HMC) updater.
     hmc_updater = EFAHMCUpdater(
         electron_phonon_parameters = electron_phonon_parameters,
         G = G, Nt = Nt, Δt = π/(2*Nt)
@@ -521,7 +521,7 @@ otherwise it will remain unchanged.
             B = B, rng = rng
         )
 
-        # Record whether the reflection update was accepted or rejected.
+        # Record whether the swap update was accepted or rejected.
         metadata["swap_acceptance_rate"] += accepted
 
         # Perform an HMC update.
@@ -594,7 +594,7 @@ is resumed the thermalization updates are not repeated.
             B = B, rng = rng
         )
 
-        # Record whether the reflection update was accepted or rejected.
+        # Record whether the swap update was accepted or rejected.
         metadata["swap_acceptance_rate"] += accepted
 
         # Perform an HMC update.
@@ -620,7 +620,7 @@ is resumed the thermalization updates are not repeated.
             coupling_parameters = (electron_phonon_parameters,)
         )
 
-        # Write the bin-averaged measurements to file if update ÷ bin_size == 0.
+        # Write the bin-averaged measurements to file once bin_size measurements have been accumulated.
         write_measurements!(
             measurement_container = measurement_container,
             simulation_info = simulation_info,
@@ -648,7 +648,7 @@ is resumed the thermalization updates are not repeated.
 ````
 
 ## Merge binned data
-No changes need to made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
+No changes need to be made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
 
 ````julia
     # Merge binned data into a single HDF5 file.
@@ -656,7 +656,7 @@ No changes need to made to this section of the code from the previous [2a) Honey
 ````
 
 ## Record simulation metadata
-No changes need to made to this section of the code from the previous
+No changes need to be made to this section of the code from the previous
 [2b) Honeycomb Holstein Model with MPI Parallelization](@ref) tutorial.
 
 ````julia
@@ -680,7 +680,7 @@ simulations ran to completion and which ones need to be resumed from the last ch
 This function also deletes the checkpoint files that were written during the simulation.
 
 ````julia
-    # Process the simulation results, calculating final error bars for all measurements.
+    # Process the simulation results, calculating final error bars for all measurements,
     # writing final statistics to CSV files.
     process_measurements(
         comm,
@@ -705,7 +705,7 @@ This function also deletes the checkpoint files that were written during the sim
         ]
     )
 
-    # Record the AFM correlation ratio mean and standard deviation.
+    # Record the CDW correlation ratio mean and standard deviation.
     metadata["Rcdw_mean_real"] = real(Rcdw)
     metadata["Rcdw_mean_imag"] = imag(Rcdw)
     metadata["Rcdw_std"] = ΔRcdw
@@ -724,8 +724,8 @@ end # end of run_simulation function
 ````
 
 ## Execute script
-To execute the script, we have added two new command line arguments allowing for the assignment of both
-the `checkpoint_freq` and `runtime_limit` values.
+To execute the script, we have added a new command line argument allowing for the assignment of
+the `checkpoint_freq` value, while `runtime_limit` keeps its default value of no runtime limit.
 Therefore, a simulation can be run with the command
 ```bash
 mpiexecjl -n 16 julia holstein_honeycomb_checkpoint.jl 1 1.0 1.5 0.0 3 4.0 5000 10000 100 0.5

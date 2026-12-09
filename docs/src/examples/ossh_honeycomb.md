@@ -5,10 +5,10 @@ EditURL = "../../../examples/ossh_honeycomb.jl"
 # Honeycomb Optical Su-Schrieffer-Heeger Model
 Download this example as a [Julia script](../assets/scripts/examples/ossh_honeycomb.jl).
 
-This script simulates the optical Su-Schrieffer-Heeger (oSSH) Model on a honeycomb lattice, as defined in
+This script simulates the optical Su-Schrieffer-Heeger (OSSH) Model on a honeycomb lattice, as defined
 in [Phys. Rev. B 110, 115130](https://journals.aps.org/prb/abstract/10.1103/PhysRevB.110.115130).
 This script can be used to reproduce the results presented in this paper, which investigated the emergence of
-Kekulé valence bond solid order in the honeycomb oSSH model at half-filling via DQMC simulations performed
+Kekulé valence bond solid order in the honeycomb OSSH model at half-filling via DQMC simulations performed
 using the [SmoQyDQMC.jl](https://github.com/SmoQySuite/SmoQyDQMC.jl.git) package.
 
 ````julia
@@ -337,19 +337,19 @@ function run_simulation(
             correlation = "greens",
             time_displaced = true,
             pairs = [
-                # Measure green's functions for all pairs or orbitals.
+                # Measure Green's functions for all pairs of orbitals.
                 (A, A), (B, B), (A, B), (B, A)
             ]
         )
 
-        # Initialize the single-particle electron Green's function measurement.
+        # Initialize the phonon Green's function measurement.
         initialize_correlation_measurements!(
             measurement_container = measurement_container,
             model_geometry = model_geometry,
             correlation = "phonon_greens",
             time_displaced = true,
             pairs = [
-                # Measure green's functions for all pairs of modes.
+                # Measure Green's functions for all pairs of modes.
                 (phonon_A_x_id, phonon_A_x_id),
                 (phonon_A_y_id, phonon_A_y_id),
                 (phonon_B_x_id, phonon_B_x_id),
@@ -395,7 +395,7 @@ function run_simulation(
             ]
         )
 
-        # Initialize the spin-z correlation function measurement.
+        # Initialize the bond correlation measurement.
         initialize_correlation_measurements!(
             measurement_container = measurement_container,
             model_geometry = model_geometry,
@@ -512,9 +512,6 @@ function run_simulation(
         n_measurements = checkpoint["n_measurements"]
     end
 
-    # calculate length of imaginary time axis.
-    Lτ = round(Int, β/Δτ)
-
     # Allocate a single FermionPathIntegral for both spin-up and down electrons.
     fermion_path_integral = FermionPathIntegral(tight_binding_parameters = tight_binding_parameters, β = β, Δτ = Δτ)
 
@@ -533,7 +530,7 @@ function run_simulation(
     # Allocate equal-time electron Green's function matrix.
     G = zeros(eltype(B[1]), size(B[1]))
 
-    # Initialize electron Green's function matrix, also calculating the matrix determinant as the same time.
+    # Initialize electron Green's function matrix, also calculating the matrix determinant at the same time.
     logdetG, sgndetG = dqmcf.calculate_equaltime_greens!(G, fermion_greens_calculator)
 
     # Allocate matrices for various time-displaced Green's function matrices.
@@ -541,11 +538,11 @@ function run_simulation(
     G_τ0 = similar(G) # G(τ,0)
     G_0τ = similar(G) # G(0,τ)
 
-    # Initialize diagnostic parameters to asses numerical stability.
+    # Initialize diagnostic parameters to assess numerical stability.
     δG = zero(logdetG)
     δθ = zero(logdetG)
 
-    # Initialize Hamiltonian/Hybrid monte carlo (HMC) updater.
+    # Initialize Hamiltonian/Hybrid Monte Carlo (HMC) updater.
     hmc_updater = EFAHMCUpdater(
         electron_phonon_parameters = electron_phonon_parameters,
         G = G, Nt = Nt, Δt = π/(2*Nt)
@@ -554,7 +551,7 @@ function run_simulation(
     # Iterate over number of thermalization updates to perform.
     for update in n_therm:N_therm
 
-        # Perform a reflection update.
+        # Perform a radial update.
         (accepted, logdetG, sgndetG) = radial_update!(
             G, logdetG, sgndetG, electron_phonon_parameters,
             fermion_path_integral = fermion_path_integral,
@@ -563,7 +560,7 @@ function run_simulation(
             B = B, rng = rng, σ = 1.0
         )
 
-        # Record whether the reflection update was accepted or rejected.
+        # Record whether the radial update was accepted or rejected.
         metadata["radial_acceptance_rate"] += accepted
 
         # Perform a swap update.
@@ -575,7 +572,7 @@ function run_simulation(
             B = B, rng = rng
         )
 
-        # Record whether the reflection update was accepted or rejected.
+        # Record whether the swap update was accepted or rejected.
         metadata["swap_acceptance_rate"] += accepted
 
         # Perform an HMC update.
@@ -617,9 +614,7 @@ function run_simulation(
     # Iterate over updates and measurements.
     for measurement in n_measurements:N_measurements
 
-        # println("measurement = ", measurement)
-
-        # Perform a reflection update.
+        # Perform a radial update.
         (accepted, logdetG, sgndetG) = radial_update!(
             G, logdetG, sgndetG, electron_phonon_parameters,
             fermion_path_integral = fermion_path_integral,
@@ -628,7 +623,7 @@ function run_simulation(
             B = B, rng = rng, σ = 1.0
         )
 
-        # Record whether the reflection update was accepted or rejected.
+        # Record whether the radial update was accepted or rejected.
         metadata["radial_acceptance_rate"] += accepted
 
         # Perform a swap update.
@@ -640,7 +635,7 @@ function run_simulation(
             B = B, rng = rng
         )
 
-        # Record whether the reflection update was accepted or rejected.
+        # Record whether the swap update was accepted or rejected.
         metadata["swap_acceptance_rate"] += accepted
 
         # Perform an HMC update.
@@ -668,7 +663,7 @@ function run_simulation(
             coupling_parameters = (electron_phonon_parameters,)
         )
 
-        # Write the bin-averaged measurements to file if update ÷ bin_size == 0.
+        # Write the bin-averaged measurements to file once bin_size measurements have been accumulated.
         write_measurements!(
             measurement_container = measurement_container,
             simulation_info = simulation_info,
@@ -708,20 +703,10 @@ function run_simulation(
     # Write simulation metadata to simulation_info.toml file.
     save_simulation_info(simulation_info, metadata)
 
-    # Process the simulation results, calculating final error bars for all measurements.
+    # Process the simulation results, calculating final error bars for all measurements,
     # writing final statistics to CSV files.
     process_measurements(
         comm,
-        datafolder = simulation_info.datafolder,
-        n_bins = N_bins,
-        export_to_csv = true,
-        scientific_notation = true,
-        decimals = 7,
-        delimiter = " "
-    )
-
-    process_measurements(
-        pIDs = pID,
         datafolder = simulation_info.datafolder,
         n_bins = N_bins,
         export_to_csv = true,

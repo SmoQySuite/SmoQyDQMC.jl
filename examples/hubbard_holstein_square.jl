@@ -5,17 +5,17 @@
 # \begin{align*}
 # \hat{H} & = \sum_i \left( \frac{1}{2M}\hat{P}_i^2 + \frac{1}{2} M \Omega^2 \hat{X}_i^2 \right) \\
 # & - t \sum_{\sigma,\langle i,j \rangle} \left( \hat{c}_{\sigma,i}^{\dagger} \hat{c}_{\sigma,j}^{\phantom\dagger} + \hat{c}_{\sigma,j}^{\dagger} \hat{c}_{\sigma,i}^{\phantom\dagger} \right) - \mu \sum_{\sigma,i} \hat{n}_{\sigma,i} \\
-# & + U \sum_i \left( \hat{n}_{\uparrow,i} - \tfrac{1}{2} \right)\left( \hat{n}_{\downarrow,j} + \tfrac{1}{2} \right) + \alpha \sum_{\sigma,i} \hat{X}_i \left( \hat{n}_{\sigma,i} - \tfrac{1}{2} \right)
+# & + U \sum_i \left( \hat{n}_{\uparrow,i} - \tfrac{1}{2} \right)\left( \hat{n}_{\downarrow,i} - \tfrac{1}{2} \right) + \alpha \sum_{\sigma,i} \hat{X}_i \left( \hat{n}_{\sigma,i} - \tfrac{1}{2} \right)
 # \end{align*}
 # ```
 # in which the fluctuations in the position of dispersionless phonon modes placed on each site in the lattice modulate the on-site energy.
-# In the above expression ``\hat{c}^\dagger_{\sigma,i} \ (\hat{c}^{\phantom \dagger}_{\sigma,i})`` creation (annihilation) operator
+# In the above expression ``\hat{c}^\dagger_{\sigma,i} \ (\hat{c}^{\phantom \dagger}_{\sigma,i})`` creates (annihilates)
 # a spin ``\sigma`` electron on site ``i`` in the lattice, and ``\hat{n}_{\sigma,i} = \hat{c}^\dagger_{\sigma,i} \hat{c}^{\phantom \dagger}_{\sigma,i}``
-# is corresponding electron number operator. Here the sum over ``\langle i,j \rangle`` runs over all nearest-neighbor pairs of sites in the lattice,
+# is the corresponding electron number operator. Here the sum over ``\langle i,j \rangle`` runs over all nearest-neighbor pairs of sites in the lattice,
 # and ``t`` and ``\mu`` are the nearest-neighbor hopping amplitude and chemical potential, respectively.
 # The phonon position (momentum) operator for the dispersionless phonon mode on site ``i``
 # is given by ``\hat{X}_{i} \ (\hat{P}_{i})``, where ``\Omega`` and ``M`` are the phonon frequency and associated ion mass respectively.
-# Therefore, the strength of the electron-phonon coupling is controlled by the parameter ``\alpha``.
+# The strength of the electron-phonon coupling is controlled by the parameter ``\alpha``.
 # Lastly, the parameter ``U`` controls the strength of the on-site Hubbard interaction.
 
 # Note that this example script comes with all the bells and whistles so to speak, including support for MPI parallelization as well as checkpointing.
@@ -145,13 +145,13 @@ function run_simulation(
         ## Define the nearest-neighbor bond in the -x-direction.
         bond_nx = lu.Bond(orbitals = (1,1), displacement = [-1,0])
 
-        ## Add this bond in +x-direction to the model geometry.
+        ## Add this bond in -x-direction to the model geometry.
         bond_nx_id = add_bond!(model_geometry, bond_nx)
 
         ## Define the nearest-neighbor bond in the -y-direction.
         bond_ny = lu.Bond(orbitals = (1,1), displacement = [0,-1])
 
-        ## Add this bond in +y-direction to the model geometry.
+        ## Add this bond in -y-direction to the model geometry.
         bond_ny_id = add_bond!(model_geometry, bond_ny)
 
         ## Define nearest-neighbor hopping amplitude, setting the energy scale for the system.
@@ -267,12 +267,12 @@ function run_simulation(
             correlation = "greens",
             time_displaced = true,
             pairs = [
-                ## Measure green's functions for all pairs or orbitals.
+                ## Measure Green's functions for all pairs of orbitals.
                 (1, 1),
             ]
         )
 
-        ## Initialize the single-particle electron Green's function measurement.
+        ## Initialize the phonon Green's function measurement.
         initialize_correlation_measurements!(
             measurement_container = measurement_container,
             model_geometry = model_geometry,
@@ -355,7 +355,7 @@ function run_simulation(
             checkpoint_freq = checkpoint_freq,
             start_timestamp = start_timestamp,
             runtime_limit = runtime_limit,
-            exit_code = 13,
+            error_code = 13,
             ## Contents of checkpoint file below.
             n_therm, n_measurements,
             tight_binding_parameters, electron_phonon_parameters,
@@ -413,7 +413,7 @@ function run_simulation(
     Gdn = zeros(eltype(Bdn[1]), size(Bdn[1]))
 
     ## Initialize the spin-up and spin-down electron Green's function matrices, also
-    ## calculating their respective determinants as the same time.
+    ## calculating their respective determinants at the same time.
     logdetGup, sgndetGup = dqmcf.calculate_equaltime_greens!(Gup, fermion_greens_calculator_up)
     logdetGdn, sgndetGdn = dqmcf.calculate_equaltime_greens!(Gdn, fermion_greens_calculator_dn)
 
@@ -425,11 +425,11 @@ function run_simulation(
     Gdn_τ0 = similar(Gdn) # Gdn(τ,0)
     Gdn_0τ = similar(Gdn) # Gdn(0,τ)
 
-    ## Initialize diagnostic parameters to asses numerical stability.
+    ## Initialize diagnostic parameters to assess numerical stability.
     δG = zero(logdetGup)
     δθ = zero(logdetGup)
 
-    ## Initialize Hamiltonian/Hybrid monte carlo (HMC) updater.
+    ## Initialize Hamiltonian/Hybrid Monte Carlo (HMC) updater.
     hmc_updater = EFAHMCUpdater(
         electron_phonon_parameters = electron_phonon_parameters,
         G = Gup, Nt = Nt, Δt = π/(2*Nt)
@@ -500,7 +500,7 @@ function run_simulation(
             checkpoint_freq = checkpoint_freq,
             start_timestamp = start_timestamp,
             runtime_limit = runtime_limit,
-            exit_code = 13,
+            error_code = 13,
             ## Contents of checkpoint file below.
             n_therm = update + 1,
             n_measurements = 1,
@@ -589,7 +589,7 @@ function run_simulation(
             coupling_parameters = (hubbard_parameters, hst_parameters, electron_phonon_parameters)
         )
 
-        ## Write the bin-averaged measurements to file if update ÷ bin_size == 0.
+        ## Write the bin-averaged measurements to file once bin_size measurements have been accumulated.
         write_measurements!(
             measurement_container = measurement_container,
             simulation_info = simulation_info,
@@ -607,7 +607,7 @@ function run_simulation(
             checkpoint_freq = checkpoint_freq,
             start_timestamp = start_timestamp,
             runtime_limit = runtime_limit,
-            exit_code = 13,
+            error_code = 13,
             ## Contents of checkpoint file below.
             n_therm = N_therm + 1,
             n_measurements = measurement + 1,
@@ -631,7 +631,7 @@ function run_simulation(
     ## Write simulation metadata to simulation_info.toml file.
     save_simulation_info(simulation_info, metadata)
 
-    ## Process the simulation results, calculating final error bars for all measurements.
+    ## Process the simulation results, calculating final error bars for all measurements,
     ## writing final statistics to CSV files.
     process_measurements(
         comm;
@@ -645,6 +645,7 @@ function run_simulation(
 
     ## Calculate CDW correlation ratio.
     Rcdw, ΔRcdw = compute_correlation_ratio(
+        comm;
         datafolder = simulation_info.datafolder,
         correlation = "density",
         type = "equal-time",
@@ -663,6 +664,7 @@ function run_simulation(
 
     ## Calculate AFM correlation ratio.
     Rafm, ΔRafm = compute_correlation_ratio(
+        comm;
         datafolder = simulation_info.datafolder,
         correlation = "spin_z",
         type = "equal-time",

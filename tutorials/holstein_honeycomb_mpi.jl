@@ -1,7 +1,7 @@
 # # 2b) Honeycomb Holstein Model with MPI Parallelization
 # This tutorial will build on the previous [2a) Honeycomb Holstein Model](@ref) tutorial, demonstrating
 # how to add parallelization with MPI using the [MPI.jl](https://github.com/JuliaParallel/MPI.jl.git) package.
-# By this we mean that each MPI process will act as independent walker, running it's own independent DQMC simulation,
+# By this we mean that each MPI process will act as an independent walker, running its own independent DQMC simulation,
 # with the final reported estimates for measured quantities being the average across all walkers. 
 
 # ## Import packages
@@ -49,8 +49,8 @@ function run_simulation(
 # [`MPI.Comm_rank`](https://juliaparallel.org/MPI.jl/stable/reference/comm/#MPI.Comm_rank)
 # function.
 
-# We also the [`initialize_datafolder`](@ref) function such that it takes the `comm` as the
-# first argument. This ensures that all the MPI processes remained synchronized, and none
+# We also call the [`initialize_datafolder`](@ref) function such that it takes the `comm` as the
+# first argument. This ensures that all the MPI processes remain synchronized, and none
 # try proceeding beyond this point until the data folder has been initialized.
 
     ## Construct the foldername the data will be written to.
@@ -72,7 +72,7 @@ function run_simulation(
     initialize_datafolder(comm, simulation_info)
 
 # ## Initialize simulation metadata
-# No changes need to made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
+# No changes need to be made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
 
     ## Initialize random number generator
     rng = Xoshiro(seed)
@@ -95,7 +95,7 @@ function run_simulation(
     metadata["swap_acceptance_rate"] = 0.0
 
 # ## Initialize model
-# No changes need to made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
+# No changes need to be made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
 
     ## Define lattice vectors.
     a1 = [+3/2, +√3/2]
@@ -157,7 +157,7 @@ function run_simulation(
         tight_binding_model = tight_binding_model
     )
 
-    ## Define a dispersionless electron-phonon mode to live on each site in the lattice.
+    ## Define a dispersionless electron-phonon mode to live on the first sublattice.
     phonon_1 = PhononMode(
         basis_vec = r1,
         Ω_mean = Ω
@@ -225,7 +225,7 @@ function run_simulation(
     )
 
 # ## Initialize model parameters
-# No changes need to made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
+# No changes need to be made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
 
     ## Initialize tight-binding parameters.
     tight_binding_parameters = TightBindingParameters(
@@ -244,7 +244,7 @@ function run_simulation(
     )
 
 # ## Initialize measurements
-# No changes need to made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
+# No changes need to be made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
 
     ## Initialize the container that measurements will be accumulated into.
     measurement_container = initialize_measurement_container(model_geometry, β, Δτ)
@@ -262,19 +262,19 @@ function run_simulation(
         correlation = "greens",
         time_displaced = true,
         pairs = [
-            ## Measure green's functions for all pairs or orbitals.
+            ## Measure Green's functions for all pairs of orbitals.
             (1, 1), (2, 2), (1, 2)
         ]
     )
 
-    ## Initialize the single-particle electron Green's function measurement.
+    ## Initialize the phonon Green's function measurement.
     initialize_correlation_measurements!(
         measurement_container = measurement_container,
         model_geometry = model_geometry,
         correlation = "phonon_greens",
         time_displaced = true,
         pairs = [
-            ## Measure green's functions for all pairs of modes.
+            ## Measure Green's functions for all pairs of modes.
             (1, 1), (2, 2), (1, 2)
         ]
     )
@@ -342,7 +342,7 @@ function run_simulation(
     )
 
 # ## Setup DQMC simulation
-# No changes need to made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
+# No changes need to be made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
 
     ## Allocate a single FermionPathIntegral for both spin-up and down electrons.
     fermion_path_integral = FermionPathIntegral(tight_binding_parameters = tight_binding_parameters, β = β, Δτ = Δτ)
@@ -362,7 +362,7 @@ function run_simulation(
     ## Allocate equal-time electron Green's function matrix.
     G = zeros(eltype(B[1]), size(B[1]))
 
-    ## Initialize electron Green's function matrix, also calculating the matrix determinant as the same time.
+    ## Initialize electron Green's function matrix, also calculating the matrix determinant at the same time.
     logdetG, sgndetG = dqmcf.calculate_equaltime_greens!(G, fermion_greens_calculator)
 
     ## Allocate matrices for various time-displaced Green's function matrices.
@@ -370,21 +370,21 @@ function run_simulation(
     G_τ0 = similar(G) # G(τ,0)
     G_0τ = similar(G) # G(0,τ)
 
-    ## Initialize diagnostic parameters to asses numerical stability.
+    ## Initialize diagnostic parameters to assess numerical stability.
     δG = zero(logdetG)
     δθ = zero(logdetG)
 
 # ## Setup EFA-HMC Updates
-# No changes need to made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
+# No changes need to be made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
 
-    ## Initialize Hamiltonian/Hybrid monte carlo (HMC) updater.
+    ## Initialize Hamiltonian/Hybrid Monte Carlo (HMC) updater.
     hmc_updater = EFAHMCUpdater(
         electron_phonon_parameters = electron_phonon_parameters,
         G = G, Nt = Nt, Δt = π/(2*Nt)
     )
 
 # ## Thermalize system
-# No changes need to made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
+# No changes need to be made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
 
     ## Iterate over number of thermalization updates to perform.
     for update in 1:N_therm
@@ -410,7 +410,7 @@ function run_simulation(
             B = B, rng = rng
         )
 
-        ## Record whether the reflection update was accepted or rejected.
+        ## Record whether the swap update was accepted or rejected.
         metadata["swap_acceptance_rate"] += accepted
 
         ## Perform an HMC update.
@@ -427,7 +427,7 @@ function run_simulation(
     end
 
 # ## Make measurements
-# No changes need to made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
+# No changes need to be made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
 
     ## Reset diagnostic parameters used to monitor numerical stability to zero.
     δG = zero(logdetG)
@@ -460,7 +460,7 @@ function run_simulation(
             B = B, rng = rng
         )
 
-        ## Record whether the reflection update was accepted or rejected.
+        ## Record whether the swap update was accepted or rejected.
         metadata["swap_acceptance_rate"] += accepted
 
         ## Perform an HMC update.
@@ -498,13 +498,13 @@ function run_simulation(
     end
 
 # ## Merge binned data
-# No changes need to made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
+# No changes need to be made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
 
     ## Merge binned data into a single HDF5 file.
     merge_bins(simulation_info)
 
 # ## Record simulation metadata
-# No changes need to made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
+# No changes need to be made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
 
     ## Calculate acceptance rates.
     metadata["hmc_acceptance_rate"] /= (N_measurements + N_therm)
@@ -522,7 +522,7 @@ function run_simulation(
 # the [`process_measurements`](@ref) and [`compute_composite_correlation_ratio`](@ref) functions
 # such that the first argument is the `comm` object, thereby ensuring a parallelized version of each method is called.
 
-    ## Process the simulation results, calculating final error bars for all measurements.
+    ## Process the simulation results, calculating final error bars for all measurements,
     ## writing final statistics to CSV files.
     process_measurements(
         comm;
@@ -547,7 +547,7 @@ function run_simulation(
         ]
     )
 
-    ## Record the AFM correlation ratio mean and standard deviation.
+    ## Record the CDW correlation ratio mean and standard deviation.
     metadata["Rcdw_mean_real"] = real(Rcdw)
     metadata["Rcdw_mean_imag"] = imag(Rcdw)
     metadata["Rcdw_std"]       = ΔRcdw
@@ -596,9 +596,9 @@ end
 # ```bash
 # mpiexecjl -n 16 julia holstein_honeycomb_mpi.jl 1 1.0 1.5 0.0 3 4.0 5000 10000 100
 # ```
-# This will 16 MPI processes, each running and independent simulation using a different random seed
-# the the final results arrived at by averaging over all 16 walkers.
-# Here `mpiexecjl` is the MPI executable that can be easily install using the directions
+# This will run 16 MPI processes, each running an independent simulation using a different random seed,
+# with the final results arrived at by averaging over all 16 walkers.
+# Here `mpiexecjl` is the MPI executable that can be easily installed using the directions
 # found [here](https://juliaparallel.org/MPI.jl/stable/usage/#Julia-wrapper-for-mpiexec) in the
 # [MPI.jl](https://github.com/JuliaParallel/MPI.jl) documentation. However, you can substitute a
 # different MPI executable here if one is already configured on your system.

@@ -68,7 +68,7 @@ function run_simulation(
 ````
 
 ## Initialize simulation
-No changes need to made to this section of the code from the previous
+No changes need to be made to this section of the code from the previous
 [1c) Square Hubbard Model with Checkpointing](@ref) tutorial.
 
 ````julia
@@ -136,7 +136,7 @@ in the metadata dictionary.
 ````
 
 ## Initialize Model
-No changes need to made to this section of the code from the previous
+No changes need to be made to this section of the code from the previous
 [1c) Square Hubbard Model with Checkpointing](@ref) tutorial.
 
 ````julia
@@ -164,7 +164,7 @@ No changes need to made to this section of the code from the previous
             displacement = [1, 0]
         )
 
-        # Add this bond definition to the model, by adding it the model_geometry.
+        # Add this bond definition to the model, by adding it to the model_geometry.
         bond_px_id = add_bond!(model_geometry, bond_px)
 
         # Define the nearest-neighbor bond in +y direction.
@@ -173,7 +173,7 @@ No changes need to made to this section of the code from the previous
             displacement = [0, 1]
         )
 
-        # Add this bond definition to the model, by adding it the model_geometry.
+        # Add this bond definition to the model, by adding it to the model_geometry.
         bond_py_id = add_bond!(model_geometry, bond_py)
 
         # Define the nearest-neighbor bond in -x direction.
@@ -183,7 +183,7 @@ No changes need to made to this section of the code from the previous
             displacement = [-1, 0]
         )
 
-        # Add this bond definition to the model, by adding it the model_geometry.
+        # Add this bond definition to the model, by adding it to the model_geometry.
         bond_nx_id = add_bond!(model_geometry, bond_nx)
 
         # Define the nearest-neighbor bond in -y direction.
@@ -193,7 +193,7 @@ No changes need to made to this section of the code from the previous
             displacement = [0, -1]
         )
 
-        # Add this bond definition to the model, by adding it the model_geometry.
+        # Add this bond definition to the model, by adding it to the model_geometry.
         bond_ny_id = add_bond!(model_geometry, bond_ny)
 
         # Define the next-nearest-neighbor bond in +x+y direction.
@@ -202,7 +202,7 @@ No changes need to made to this section of the code from the previous
             displacement = [1, 1]
         )
 
-        # Add this bond definition to the model, by adding it the model_geometry.
+        # Add this bond definition to the model, by adding it to the model_geometry.
         bond_pxpy_id = add_bond!(model_geometry, bond_pxpy)
 
         # Define the next-nearest-neighbor bond in +x-y direction.
@@ -211,10 +211,10 @@ No changes need to made to this section of the code from the previous
             displacement = [1, -1]
         )
 
-        # Add this bond definition to the model, by adding it the model_geometry.
+        # Add this bond definition to the model, by adding it to the model_geometry.
         bond_pxny_id = add_bond!(model_geometry, bond_pxny)
 
-        # Set neartest-neighbor hopping amplitude to unity,
+        # Set nearest-neighbor hopping amplitude to unity,
         # setting the energy scale in the model.
         t = 1.0
 
@@ -225,7 +225,7 @@ No changes need to made to this section of the code from the previous
             t_mean = [t, t, t′, t′], # defines corresponding mean hopping amplitude
             t_std = [0., 0., 0., 0.], # defines corresponding standard deviation in hopping amplitude
             ϵ_mean = [0.], # set mean on-site energy for each orbital in unit cell
-            ϵ_std = [0.], # set standard deviation of on-site energy or each orbital in unit cell
+            ϵ_std = [0.], # set standard deviation of on-site energy for each orbital in unit cell
             μ = μ # set chemical potential
         )
 
@@ -255,6 +255,8 @@ type using the
 [`MuTuner.init_mutunerlogger`](https://cohensbw.github.io/MuTuner.jl/stable/api/)
 function. Note that we use the [`LatticeUtilities.nsites`](@extref)
 function to calculate the total number of orbitals in our system.
+We also set `complex_sign_problem = (U < 0)`, as the [`HubbardSpinHirschHST`](@ref) decoupling
+used in this tutorial is complex for an attractive Hubbard interaction, in which case the fermion determinants are complex.
 
 ````julia
         # Initialize tight-binding parameters.
@@ -286,12 +288,12 @@ function to calculate the total number of orbitals in our system.
             inverse_temperature = β,
             system_size = lu.nsites(unit_cell, lattice),
             initial_chemical_potential = μ,
-            complex_sign_problem = false
+            complex_sign_problem = (U < 0)
         )
 ````
 
 ## Initialize measurements
-No changes need to made to this section of the code from the previous
+No changes need to be made to this section of the code from the previous
 [1c) Square Hubbard Model with Checkpointing](@ref) tutorial.
 
 ````julia
@@ -402,13 +404,23 @@ instance `chemical_potential_tuner` from the checkpoint file.
 ````
 
 ## Setup DQMC simulation
-No changes need to made to this section of the code from the previous
+No changes need to be made to this section of the code from the previous
 [1c) Square Hubbard Model with Checkpointing](@ref) tutorial.
 
 ````julia
-    # Allocate FermionPathIntegral type for both the spin-up and spin-down electrons.
-    fermion_path_integral_up = FermionPathIntegral(tight_binding_parameters = tight_binding_parameters, β = β, Δτ = Δτ)
-    fermion_path_integral_dn = FermionPathIntegral(tight_binding_parameters = tight_binding_parameters, β = β, Δτ = Δτ)
+    # Allocate FermionPathIntegral type for spin-up electrons.
+    fermion_path_integral_up = FermionPathIntegral(
+        tight_binding_parameters = tight_binding_parameters, β = β, Δτ = Δτ,
+        forced_complex_potential = (U < 0),
+        forced_complex_kinetic = false
+    )
+
+    # Allocate FermionPathIntegral type for spin-down electrons.
+    fermion_path_integral_dn = FermionPathIntegral(
+        tight_binding_parameters = tight_binding_parameters, β = β, Δτ = Δτ,
+        forced_complex_potential = (U < 0),
+        forced_complex_kinetic = false
+    )
 
     # Initialize FermionPathIntegral type for both the spin-up and spin-down electrons to account for Hubbard interaction.
     initialize!(fermion_path_integral_up, fermion_path_integral_dn, hubbard_params)
@@ -434,7 +446,7 @@ No changes need to made to this section of the code from the previous
     Gdn = zeros(eltype(Bdn[1]), size(Bdn[1]))
 
     # Initialize the spin-up and spin-down electron Green's function matrices, also
-    # calculating their respective determinants as the same time.
+    # calculating their respective determinants at the same time.
     logdetGup, sgndetGup = dqmcf.calculate_equaltime_greens!(Gup, fermion_greens_calculator_up)
     logdetGdn, sgndetGdn = dqmcf.calculate_equaltime_greens!(Gdn, fermion_greens_calculator_dn)
 
@@ -446,15 +458,15 @@ No changes need to made to this section of the code from the previous
     Gdn_τ0 = similar(Gdn) # Gdn(τ,0)
     Gdn_0τ = similar(Gdn) # Gdn(0,τ)
 
-    # Initialize diagnostic parameters to asses numerical stability.
+    # Initialize diagnostic parameters to assess numerical stability.
     δG = zero(logdetGup)
     δθ = zero(logdetGup)
 ````
 
 ## Thermalize system
 Here we need to add a call to the [`update_chemical_potential!`](@ref) function
-after completing the updates but before writing the checkpoint file is written.
-And again, we need to make sure the include the `chemical_potential_tuner` in the checkpoint file.
+at the start of each iteration of the for-loop, before the reflection and local updates are performed.
+And again, we need to make sure to include the `chemical_potential_tuner` in the checkpoint file.
 
 ````julia
     # Iterate over number of thermalization updates to perform.
@@ -489,7 +501,7 @@ And again, we need to make sure the include the `chemical_potential_tuner` in th
         # Record whether reflection update was accepted or not.
         metadata["reflection_acceptance_rate"] += accepted
 
-        # Perform sweep all imaginary-time slice and orbitals, attempting an update to every HS field.
+        # Perform a sweep through all imaginary-time slices and orbitals, attempting an update to every HS field.
         (acceptance_rate, logdetGup, sgndetGup, logdetGdn, sgndetGdn, δG, δθ) = local_updates!(
             Gup, logdetGup, sgndetGup, Gdn, logdetGdn, sgndetGdn,
             hst_parameters,
@@ -523,8 +535,8 @@ And again, we need to make sure the include the `chemical_potential_tuner` in th
 
 ## Make measurements
 Here we need to add a call to the [`update_chemical_potential!`](@ref) function
-after making and writing measurements but before writing the checkpoint file is written.
-And again, we need to make sure the include the `chemical_potential_tuner` in the checkpoint file.
+at the start of each iteration of the inner for-loop, before the reflection and local updates are performed.
+And again, we need to make sure to include the `chemical_potential_tuner` in the checkpoint file.
 
 ````julia
     # Reset diagnostic parameters used to monitor numerical stability to zero.
@@ -569,7 +581,7 @@ And again, we need to make sure the include the `chemical_potential_tuner` in th
             # Record whether reflection update was accepted or not.
             metadata["reflection_acceptance_rate"] += accepted
 
-            # Perform sweep all imaginary-time slice and orbitals, attempting an update to every HS field.
+            # Perform a sweep through all imaginary-time slices and orbitals, attempting an update to every HS field.
             (acceptance_rate, logdetGup, sgndetGup, logdetGdn, sgndetGdn, δG, δθ) = local_updates!(
                 Gup, logdetGup, sgndetGup, Gdn, logdetGdn, sgndetGdn,
                 hst_parameters,
@@ -599,7 +611,7 @@ And again, we need to make sure the include the `chemical_potential_tuner` in th
             coupling_parameters = (hubbard_params, hst_parameters)
         )
 
-        # Write the bin-averaged measurements to file if update ÷ bin_size == 0.
+        # Write the bin-averaged measurements to file once bin_size measurements have been accumulated.
         write_measurements!(
             measurement_container = measurement_container,
             simulation_info = simulation_info,
@@ -627,7 +639,7 @@ And again, we need to make sure the include the `chemical_potential_tuner` in th
 ````
 
 ## Merge binned data
-No changes need to made to this section of the code from the previous [1a) Square Hubbard Model](@ref) tutorial.
+No changes need to be made to this section of the code from the previous [1a) Square Hubbard Model](@ref) tutorial.
 
 ````julia
     # Merge binned data into a single HDF5 file.
@@ -661,11 +673,11 @@ of the chemical potential and density tuning process.
 ````
 
 ## Post-process results
-No changes need to made to this section of the code from the previous
+No changes need to be made to this section of the code from the previous
 [1c) Square Hubbard Model with Checkpointing](@ref) tutorial.
 
 ````julia
-    # Process the simulation results, calculating final error bars for all measurements.
+    # Process the simulation results, calculating final error bars for all measurements,
     # writing final statistics to CSV files.
     process_measurements(
         comm;

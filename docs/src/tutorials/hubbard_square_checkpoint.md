@@ -10,7 +10,7 @@ In this tutorial we demonstrate how to introduce checkpointing to the previous
 resumed if terminated prior to completion.
 
 ## Import Packages
-No changes need to made to this section of the code from the previous
+No changes need to be made to this section of the code from the previous
 [1b) Square Hubbard Model with MPI Parallelization](@ref) tutorial.
 
 ````julia
@@ -59,7 +59,7 @@ function run_simulation(
 
 ## Initialize simulation
 We need to make a few modifications to this portion of the code as compared to the previous tutorial
-in order for checkpointing to work. First, we record need to record the simulation start time,
+in order for checkpointing to work. First, we need to record the simulation start time,
 which we do by initializing a variable `start_timestamp = time()`.
 Second, we need to convert the `checkpoint_freq` and `runtime_limit` from hours to seconds.
 
@@ -100,9 +100,9 @@ If `simulation_info.resuming = true`, then we are resuming a previous simulation
 `simulation_info.resuming = false` indicates we are starting a new simulation.
 Therefore, the section of code immediately below handles the case that we are starting a new simulation.
 
-We also introduce and initialize two new variables `n_therm = 1` and `n_updates = 1` which will keep track
+We also introduce and initialize two new variables `n_therm = 1` and `n_measurements = 1` which will keep track
 of how many rounds of thermalization and measurement updates have been performed. These two variables will
-needed to be included in the checkpoint files we write later in the simulation, as they will indicate
+need to be included in the checkpoint files we write later in the simulation, as they will indicate
 where to resume a previously terminated simulation.
 
 ````julia
@@ -136,7 +136,7 @@ where to resume a previously terminated simulation.
 ````
 
 ## Initialize Model
-No changes need to made to this section of the code from the previous
+No changes need to be made to this section of the code from the previous
 [1b) Square Hubbard Model with MPI Parallelization](@ref) tutorial.
 
 ````julia
@@ -164,7 +164,7 @@ No changes need to made to this section of the code from the previous
             displacement = [1, 0]
         )
 
-        # Add this bond definition to the model, by adding it the model_geometry.
+        # Add this bond definition to the model, by adding it to the model_geometry.
         bond_px_id = add_bond!(model_geometry, bond_px)
 
         # Define the nearest-neighbor bond in +y direction.
@@ -173,7 +173,7 @@ No changes need to made to this section of the code from the previous
             displacement = [0, 1]
         )
 
-        # Add this bond definition to the model, by adding it the model_geometry.
+        # Add this bond definition to the model, by adding it to the model_geometry.
         bond_py_id = add_bond!(model_geometry, bond_py)
 
         # Define the nearest-neighbor bond in -x direction.
@@ -183,7 +183,7 @@ No changes need to made to this section of the code from the previous
             displacement = [-1, 0]
         )
 
-        # Add this bond definition to the model, by adding it the model_geometry.
+        # Add this bond definition to the model, by adding it to the model_geometry.
         bond_nx_id = add_bond!(model_geometry, bond_nx)
 
         # Define the nearest-neighbor bond in -y direction.
@@ -193,7 +193,7 @@ No changes need to made to this section of the code from the previous
             displacement = [0, -1]
         )
 
-        # Add this bond definition to the model, by adding it the model_geometry.
+        # Add this bond definition to the model, by adding it to the model_geometry.
         bond_ny_id = add_bond!(model_geometry, bond_ny)
 
         # Define the next-nearest-neighbor bond in +x+y direction.
@@ -202,7 +202,7 @@ No changes need to made to this section of the code from the previous
             displacement = [1, 1]
         )
 
-        # Add this bond definition to the model, by adding it the model_geometry.
+        # Add this bond definition to the model, by adding it to the model_geometry.
         bond_pxpy_id = add_bond!(model_geometry, bond_pxpy)
 
         # Define the next-nearest-neighbor bond in +x-y direction.
@@ -211,7 +211,7 @@ No changes need to made to this section of the code from the previous
             displacement = [1, -1]
         )
 
-        # Add this bond definition to the model, by adding it the model_geometry.
+        # Add this bond definition to the model, by adding it to the model_geometry.
         bond_pxny_id = add_bond!(model_geometry, bond_pxny)
 
         # Set nearest-neighbor hopping amplitude to unity,
@@ -225,7 +225,7 @@ No changes need to made to this section of the code from the previous
             t_mean = [t, t, t′, t′], # defines corresponding mean hopping amplitude
             t_std = [0., 0., 0., 0.], # defines corresponding standard deviation in hopping amplitude
             ϵ_mean = [0.], # set mean on-site energy for each orbital in unit cell
-            ϵ_std = [0.], # set standard deviation of on-site energy or each orbital in unit cell
+            ϵ_std = [0.], # set standard deviation of on-site energy for each orbital in unit cell
             μ = μ # set chemical potential
         )
 
@@ -248,7 +248,7 @@ No changes need to made to this section of the code from the previous
 ````
 
 ## Initialize model parameters
-No changes need to made to this section of the code from the previous
+No changes need to be made to this section of the code from the previous
 [1b) Square Hubbard Model with MPI Parallelization](@ref) tutorial.
 
 ````julia
@@ -276,7 +276,7 @@ No changes need to made to this section of the code from the previous
 ````
 
 ## Initialize measurements
-No changes need to made to this section of the code from the previous
+No changes need to be made to this section of the code from the previous
 [1b) Square Hubbard Model with MPI Parallelization](@ref) tutorial.
 
 ````julia
@@ -344,7 +344,7 @@ No changes need to made to this section of the code from the previous
 ## Write first checkpoint
 This section of code needs to be added so that a first checkpoint file is written before
 beginning a new simulation. We do this using the [`write_jld2_checkpoint`](@ref) function.
-This function all return the epoch timestamp `checkpoint_timestamp` corresponding to when
+This function also returns the epoch timestamp `checkpoint_timestamp` corresponding to when
 the checkpoint file was written.
 
 ````julia
@@ -389,12 +389,22 @@ We then extract the contents of the checkpoint file from the `checkpoint` dictio
 ````
 
 ## Setup DQMC simulation
-No changes need to made to this section of the code from the previous [1a) Square Hubbard Model](@ref) tutorial.
+No changes need to be made to this section of the code from the previous [1a) Square Hubbard Model](@ref) tutorial.
 
 ````julia
-    # Allocate FermionPathIntegral type for both the spin-up and spin-down electrons.
-    fermion_path_integral_up = FermionPathIntegral(tight_binding_parameters = tight_binding_parameters, β = β, Δτ = Δτ)
-    fermion_path_integral_dn = FermionPathIntegral(tight_binding_parameters = tight_binding_parameters, β = β, Δτ = Δτ)
+    # Allocate FermionPathIntegral type for spin-up electrons.
+    fermion_path_integral_up = FermionPathIntegral(
+        tight_binding_parameters = tight_binding_parameters, β = β, Δτ = Δτ,
+        forced_complex_potential = (U < 0),
+        forced_complex_kinetic = false
+    )
+
+    # Allocate FermionPathIntegral type for spin-down electrons.
+    fermion_path_integral_dn = FermionPathIntegral(
+        tight_binding_parameters = tight_binding_parameters, β = β, Δτ = Δτ,
+        forced_complex_potential = (U < 0),
+        forced_complex_kinetic = false
+    )
 
     # Initialize FermionPathIntegral type for both the spin-up and spin-down electrons to account for Hubbard interaction.
     initialize!(fermion_path_integral_up, fermion_path_integral_dn, hubbard_parameters)
@@ -420,7 +430,7 @@ No changes need to made to this section of the code from the previous [1a) Squar
     Gdn = zeros(eltype(Bdn[1]), size(Bdn[1]))
 
     # Initialize the spin-up and spin-down electron Green's function matrices, also
-    # calculating their respective determinants as the same time.
+    # calculating their respective determinants at the same time.
     logdetGup, sgndetGup = dqmcf.calculate_equaltime_greens!(Gup, fermion_greens_calculator_up)
     logdetGdn, sgndetGdn = dqmcf.calculate_equaltime_greens!(Gdn, fermion_greens_calculator_dn)
 
@@ -432,14 +442,14 @@ No changes need to made to this section of the code from the previous [1a) Squar
     Gdn_τ0 = similar(Gdn) # Gdn(τ,0)
     Gdn_0τ = similar(Gdn) # Gdn(0,τ)
 
-    # Initialize diagnostic parameters to asses numerical stability.
+    # Initialize diagnostic parameters to assess numerical stability.
     δG = zero(logdetGup)
     δθ = zero(logdetGup)
 ````
 
 ## Thermalize system
 The first change we need to make to this section is to have the for-loop iterate from `n_therm:N_therm` instead of `1:N_therm`.
-The other change we need make to this section of the code from the previous [1b) Square Hubbard Model with MPI Parallelization](@ref) tutorial
+The other change we need to make to this section of the code from the previous [1b) Square Hubbard Model with MPI Parallelization](@ref) tutorial
 is to add a call to the [`write_jld2_checkpoint`](@ref) function at the end of each iteration of the
 for-loop in which we perform the thermalization updates.
 When calling this function we need to pass it the timestamp for the previous checkpoint `checkpoint_timestamp`
@@ -467,7 +477,7 @@ otherwise it will remain unchanged.
         # Record whether reflection update was accepted or not.
         metadata["reflection_acceptance_rate"] += accepted
 
-        # Perform sweep all imaginary-time slice and orbitals, attempting an update to every HS field.
+        # Perform a sweep through all imaginary-time slices and orbitals, attempting an update to every HS field.
         (acceptance_rate, logdetGup, sgndetGup, logdetGdn, sgndetGdn, δG, δθ) = local_updates!(
             Gup, logdetGup, sgndetGup, Gdn, logdetGdn, sgndetGdn,
             hst_parameters,
@@ -500,7 +510,7 @@ otherwise it will remain unchanged.
 ````
 
 ## Make measurements
-Again, we need to modify the for-loop so that it runs from `n_updates:N_measurements` instead of `1:N_measurements`.
+Again, we need to modify the for-loop so that it runs from `n_measurements:N_measurements` instead of `1:N_measurements`.
 The only other change we need to make to this section of the code from the previous
 [1b) Square Hubbard Model with MPI Parallelization](@ref) tutorial
 is to add a call to the [`write_jld2_checkpoint`](@ref) function at the end of each iteration of the
@@ -538,7 +548,7 @@ is resumed the thermalization updates are not repeated.
             # Record whether reflection update was accepted or not.
             metadata["reflection_acceptance_rate"] += accepted
 
-            # Perform sweep all imaginary-time slice and orbitals, attempting an update to every HS field.
+            # Perform a sweep through all imaginary-time slices and orbitals, attempting an update to every HS field.
             (acceptance_rate, logdetGup, sgndetGup, logdetGdn, sgndetGdn, δG, δθ) = local_updates!(
                 Gup, logdetGup, sgndetGup, Gdn, logdetGdn, sgndetGdn,
                 hst_parameters,
@@ -568,7 +578,7 @@ is resumed the thermalization updates are not repeated.
             coupling_parameters = (hubbard_parameters, hst_parameters)
         )
 
-        # Write the bin-averaged measurements to file if update ÷ bin_size == 0.
+        # Write the bin-averaged measurements to file once bin_size measurements have been accumulated.
         write_measurements!(
             measurement_container = measurement_container,
             simulation_info = simulation_info,
@@ -596,7 +606,7 @@ is resumed the thermalization updates are not repeated.
 ````
 
 ## Merge binned data
-No changes need to made to this section of the code from the previous [1a) Square Hubbard Model](@ref) tutorial.
+No changes need to be made to this section of the code from the previous [1a) Square Hubbard Model](@ref) tutorial.
 
 ````julia
     # Merge binned data into a single HDF5 file.
@@ -604,7 +614,7 @@ No changes need to made to this section of the code from the previous [1a) Squar
 ````
 
 ## Record simulation metadata
-No changes need to made to this section of the code from the previous [1b) Square Hubbard Model with MPI Parallelization](@ref) tutorial.
+No changes need to be made to this section of the code from the previous [1b) Square Hubbard Model with MPI Parallelization](@ref) tutorial.
 
 ````julia
     # Normalize acceptance rate.
@@ -629,7 +639,7 @@ simulations ran to completion and which ones need to be resumed from the last ch
 This function also deletes the checkpoint files that were written during the simulation.
 
 ````julia
-    # Process the simulation results, calculating final error bars for all measurements.
+    # Process the simulation results, calculating final error bars for all measurements,
     # writing final statistics to CSV files.
     process_measurements(
         comm;
@@ -675,8 +685,8 @@ end # end of run_simulation function
 ````
 
 ## Execute script
-To execute the script, we have added two new command line arguments allowing for the assignment of both
-the `checkpoint_freq` and `runtime_limit` values.
+To execute the script, we have added a new command line argument allowing for the assignment of
+the `checkpoint_freq` value, while `runtime_limit` keeps its default value of no runtime limit.
 Therefore, a simulation can be run with the command
 ```bash
 mpiexecjl -n 16 julia hubbard_square_checkpoint.jl 1 5.0 -0.25 -2.0 4 4.0 2000 2000 40 5 1.0

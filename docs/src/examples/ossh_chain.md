@@ -9,15 +9,15 @@ In this example we simulate the optical Su-Schrieffer-Heeger (OSSH) model on a 1
 ```math
 \begin{align*}
 \hat{H} = \sum_i \left( \frac{1}{2M}\hat{P}_i^2 + \frac{1}{2}M\Omega^2\hat{X}_i^2 \right)
-          - \sum_{\sigma,i} [t-\alpha(\hat{X}_{i+1}-\hat{X}_{i})] (\hat{c}^{\dagger}_{\sigma,i+1}, \hat{c}^{\phantom \dagger}_{\sigma,i} + {\rm h.c.})
+          - \sum_{\sigma,i} [t-\alpha(\hat{X}_{i+1}-\hat{X}_{i})] (\hat{c}^{\dagger}_{\sigma,i+1} \hat{c}^{\phantom \dagger}_{\sigma,i} + {\rm h.c.})
           - \mu \sum_{\sigma,i} \hat{n}_{\sigma,i},
 \end{align*}
 ```
 in which the fluctuations in the position of dispersionless phonon modes placed on each site in the lattice modulate the
 hopping amplitude between neighboring sites.
-In the above expression ``\hat{c}^\dagger_{\sigma,i} \ (\hat{c}^{\phantom \dagger}_{\sigma,i})`` creation (annihilation) operator
+In the above expression ``\hat{c}^\dagger_{\sigma,i} \ (\hat{c}^{\phantom \dagger}_{\sigma,i})`` creates (annihilates)
 a spin ``\sigma`` electron on site ``i`` in the lattice, and ``\hat{n}_{\sigma,i} = \hat{c}^\dagger_{\sigma,i} \hat{c}^{\phantom \dagger}_{\sigma,i}``
-is corresponding electron number operator. The phonon position (momentum) operator for the dispersionless phonon mode on site ``i``
+is the corresponding electron number operator. The phonon position (momentum) operator for the dispersionless phonon mode on site ``i``
 is given by ``\hat{X}_i \ (\hat{P}_i)``, where ``\Omega`` and ``M`` are the phonon frequency and associated ion mass respectively.
 Lastly, the strength of the electron-phonon coupling is controlled by the parameter ``\alpha``.
 
@@ -142,9 +142,9 @@ function run_simulation(
         tight_binding_model = TightBindingModel(
             model_geometry = model_geometry,
             t_bonds = [bond], # defines hopping
-            t_mean = [t],     ## defines corresponding hopping amplitude
-            μ = μ,            ## set chemical potential
-            ϵ_mean = [0.]     ## set the (mean) on-site energy
+            t_mean = [t],     # defines corresponding hopping amplitude
+            μ = μ,            # set chemical potential
+            ϵ_mean = [0.]     # set the (mean) on-site energy
         )
 
         # Initialize a null electron-phonon model.
@@ -222,19 +222,19 @@ function run_simulation(
             correlation = "greens",
             time_displaced = true,
             pairs = [
-                # Measure green's functions for all pairs or orbitals.
+                # Measure Green's functions for all pairs of orbitals.
                 (1, 1),
             ]
         )
 
-        # Initialize the single-particle electron Green's function measurement.
+        # Initialize the phonon Green's function measurement.
         initialize_correlation_measurements!(
             measurement_container = measurement_container,
             model_geometry = model_geometry,
             correlation = "phonon_greens",
             time_displaced = true,
             pairs = [
-                # Measure green's functions for all pairs of modes.
+                # Measure Green's functions for all pairs of modes.
                 (1, 1),
             ]
         )
@@ -337,7 +337,7 @@ function run_simulation(
     # Allocate equal-time electron Green's function matrix.
     G = zeros(eltype(B[1]), size(B[1]))
 
-    # Initialize electron Green's function matrix, also calculating the matrix determinant as the same time.
+    # Initialize electron Green's function matrix, also calculating the matrix determinant at the same time.
     logdetG, sgndetG = dqmcf.calculate_equaltime_greens!(G, fermion_greens_calculator)
 
     # Allocate matrices for various time-displaced Green's function matrices.
@@ -345,11 +345,11 @@ function run_simulation(
     G_τ0 = similar(G) # G(τ,0)
     G_0τ = similar(G) # G(0,τ)
 
-    # Initialize diagnostic parameters to asses numerical stability.
+    # Initialize diagnostic parameters to assess numerical stability.
     δG = zero(logdetG)
     δθ = zero(logdetG)
 
-    # Initialize Hamiltonian/Hybrid monte carlo (HMC) updater.
+    # Initialize Hamiltonian/Hybrid Monte Carlo (HMC) updater.
     hmc_updater = EFAHMCUpdater(
         electron_phonon_parameters = electron_phonon_parameters,
         G = G, Nt = Nt, Δt = π/(2*Nt)
@@ -379,7 +379,7 @@ function run_simulation(
             B = B, rng = rng
         )
 
-        # Record whether the reflection update was accepted or rejected.
+        # Record whether the swap update was accepted or rejected.
         metadata["swap_acceptance_rate"] += accepted
 
         # Perform an HMC update.
@@ -441,7 +441,7 @@ function run_simulation(
             B = B, rng = rng
         )
 
-        # Record whether the reflection update was accepted or rejected.
+        # Record whether the swap update was accepted or rejected.
         metadata["swap_acceptance_rate"] += accepted
 
         # Perform an HMC update.
@@ -467,7 +467,7 @@ function run_simulation(
             coupling_parameters = (electron_phonon_parameters,)
         )
 
-        # Write the bin-averaged measurements to file if update ÷ bin_size == 0.
+        # Write the bin-averaged measurements to file once bin_size measurements have been accumulated.
         write_measurements!(
             measurement_container = measurement_container,
             simulation_info = simulation_info,
@@ -507,7 +507,7 @@ function run_simulation(
     # Write simulation metadata to simulation_info.toml file.
     save_simulation_info(simulation_info, metadata)
 
-    # Process the simulation results, calculating final error bars for all measurements.
+    # Process the simulation results, calculating final error bars for all measurements,
     # writing final statistics to CSV files.
     process_measurements(
         comm,

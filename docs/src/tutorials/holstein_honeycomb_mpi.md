@@ -7,7 +7,7 @@ Download this example as a [Julia script](../assets/scripts/tutorials/holstein_h
 
 This tutorial will build on the previous [2a) Honeycomb Holstein Model](@ref) tutorial, demonstrating
 how to add parallelization with MPI using the [MPI.jl](https://github.com/JuliaParallel/MPI.jl.git) package.
-By this we mean that each MPI process will act as independent walker, running it's own independent DQMC simulation,
+By this we mean that each MPI process will act as an independent walker, running its own independent DQMC simulation,
 with the final reported estimates for measured quantities being the average across all walkers.
 
 ## Import packages
@@ -59,8 +59,8 @@ MPI process ID `pID`, which can be retrieved using the
 [`MPI.Comm_rank`](https://juliaparallel.org/MPI.jl/stable/reference/comm/#MPI.Comm_rank)
 function.
 
-We also the [`initialize_datafolder`](@ref) function such that it takes the `comm` as the
-first argument. This ensures that all the MPI processes remained synchronized, and none
+We also call the [`initialize_datafolder`](@ref) function such that it takes the `comm` as the
+first argument. This ensures that all the MPI processes remain synchronized, and none
 try proceeding beyond this point until the data folder has been initialized.
 
 ````julia
@@ -84,7 +84,7 @@ try proceeding beyond this point until the data folder has been initialized.
 ````
 
 ## Initialize simulation metadata
-No changes need to made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
+No changes need to be made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
 
 ````julia
     # Initialize random number generator
@@ -109,7 +109,7 @@ No changes need to made to this section of the code from the previous [2a) Honey
 ````
 
 ## Initialize model
-No changes need to made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
+No changes need to be made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
 
 ````julia
     # Define lattice vectors.
@@ -172,7 +172,7 @@ No changes need to made to this section of the code from the previous [2a) Honey
         tight_binding_model = tight_binding_model
     )
 
-    # Define a dispersionless electron-phonon mode to live on each site in the lattice.
+    # Define a dispersionless electron-phonon mode to live on the first sublattice.
     phonon_1 = PhononMode(
         basis_vec = r1,
         Ω_mean = Ω
@@ -241,7 +241,7 @@ No changes need to made to this section of the code from the previous [2a) Honey
 ````
 
 ## Initialize model parameters
-No changes need to made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
+No changes need to be made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
 
 ````julia
     # Initialize tight-binding parameters.
@@ -262,7 +262,7 @@ No changes need to made to this section of the code from the previous [2a) Honey
 ````
 
 ## Initialize measurements
-No changes need to made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
+No changes need to be made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
 
 ````julia
     # Initialize the container that measurements will be accumulated into.
@@ -281,19 +281,19 @@ No changes need to made to this section of the code from the previous [2a) Honey
         correlation = "greens",
         time_displaced = true,
         pairs = [
-            # Measure green's functions for all pairs or orbitals.
+            # Measure Green's functions for all pairs of orbitals.
             (1, 1), (2, 2), (1, 2)
         ]
     )
 
-    # Initialize the single-particle electron Green's function measurement.
+    # Initialize the phonon Green's function measurement.
     initialize_correlation_measurements!(
         measurement_container = measurement_container,
         model_geometry = model_geometry,
         correlation = "phonon_greens",
         time_displaced = true,
         pairs = [
-            # Measure green's functions for all pairs of modes.
+            # Measure Green's functions for all pairs of modes.
             (1, 1), (2, 2), (1, 2)
         ]
     )
@@ -362,7 +362,7 @@ No changes need to made to this section of the code from the previous [2a) Honey
 ````
 
 ## Setup DQMC simulation
-No changes need to made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
+No changes need to be made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
 
 ````julia
     # Allocate a single FermionPathIntegral for both spin-up and down electrons.
@@ -383,7 +383,7 @@ No changes need to made to this section of the code from the previous [2a) Honey
     # Allocate equal-time electron Green's function matrix.
     G = zeros(eltype(B[1]), size(B[1]))
 
-    # Initialize electron Green's function matrix, also calculating the matrix determinant as the same time.
+    # Initialize electron Green's function matrix, also calculating the matrix determinant at the same time.
     logdetG, sgndetG = dqmcf.calculate_equaltime_greens!(G, fermion_greens_calculator)
 
     # Allocate matrices for various time-displaced Green's function matrices.
@@ -391,16 +391,16 @@ No changes need to made to this section of the code from the previous [2a) Honey
     G_τ0 = similar(G) # G(τ,0)
     G_0τ = similar(G) # G(0,τ)
 
-    # Initialize diagnostic parameters to asses numerical stability.
+    # Initialize diagnostic parameters to assess numerical stability.
     δG = zero(logdetG)
     δθ = zero(logdetG)
 ````
 
 ## Setup EFA-HMC Updates
-No changes need to made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
+No changes need to be made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
 
 ````julia
-    # Initialize Hamiltonian/Hybrid monte carlo (HMC) updater.
+    # Initialize Hamiltonian/Hybrid Monte Carlo (HMC) updater.
     hmc_updater = EFAHMCUpdater(
         electron_phonon_parameters = electron_phonon_parameters,
         G = G, Nt = Nt, Δt = π/(2*Nt)
@@ -408,7 +408,7 @@ No changes need to made to this section of the code from the previous [2a) Honey
 ````
 
 ## Thermalize system
-No changes need to made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
+No changes need to be made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
 
 ````julia
     # Iterate over number of thermalization updates to perform.
@@ -435,7 +435,7 @@ No changes need to made to this section of the code from the previous [2a) Honey
             B = B, rng = rng
         )
 
-        # Record whether the reflection update was accepted or rejected.
+        # Record whether the swap update was accepted or rejected.
         metadata["swap_acceptance_rate"] += accepted
 
         # Perform an HMC update.
@@ -453,7 +453,7 @@ No changes need to made to this section of the code from the previous [2a) Honey
 ````
 
 ## Make measurements
-No changes need to made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
+No changes need to be made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
 
 ````julia
     # Reset diagnostic parameters used to monitor numerical stability to zero.
@@ -487,7 +487,7 @@ No changes need to made to this section of the code from the previous [2a) Honey
             B = B, rng = rng
         )
 
-        # Record whether the reflection update was accepted or rejected.
+        # Record whether the swap update was accepted or rejected.
         metadata["swap_acceptance_rate"] += accepted
 
         # Perform an HMC update.
@@ -526,7 +526,7 @@ No changes need to made to this section of the code from the previous [2a) Honey
 ````
 
 ## Merge binned data
-No changes need to made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
+No changes need to be made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
 
 ````julia
     # Merge binned data into a single HDF5 file.
@@ -534,7 +534,7 @@ No changes need to made to this section of the code from the previous [2a) Honey
 ````
 
 ## Record simulation metadata
-No changes need to made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
+No changes need to be made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
 
 ````julia
     # Calculate acceptance rates.
@@ -555,7 +555,7 @@ the [`process_measurements`](@ref) and [`compute_composite_correlation_ratio`](@
 such that the first argument is the `comm` object, thereby ensuring a parallelized version of each method is called.
 
 ````julia
-    # Process the simulation results, calculating final error bars for all measurements.
+    # Process the simulation results, calculating final error bars for all measurements,
     # writing final statistics to CSV files.
     process_measurements(
         comm;
@@ -580,7 +580,7 @@ such that the first argument is the `comm` object, thereby ensuring a paralleliz
         ]
     )
 
-    # Record the AFM correlation ratio mean and standard deviation.
+    # Record the CDW correlation ratio mean and standard deviation.
     metadata["Rcdw_mean_real"] = real(Rcdw)
     metadata["Rcdw_mean_imag"] = imag(Rcdw)
     metadata["Rcdw_std"]       = ΔRcdw
@@ -632,9 +632,9 @@ Here is an example of what the command to run this script might look like:
 ```bash
 mpiexecjl -n 16 julia holstein_honeycomb_mpi.jl 1 1.0 1.5 0.0 3 4.0 5000 10000 100
 ```
-This will 16 MPI processes, each running and independent simulation using a different random seed
-the the final results arrived at by averaging over all 16 walkers.
-Here `mpiexecjl` is the MPI executable that can be easily install using the directions
+This will run 16 MPI processes, each running an independent simulation using a different random seed,
+with the final results arrived at by averaging over all 16 walkers.
+Here `mpiexecjl` is the MPI executable that can be easily installed using the directions
 found [here](https://juliaparallel.org/MPI.jl/stable/usage/#Julia-wrapper-for-mpiexec) in the
 [MPI.jl](https://github.com/JuliaParallel/MPI.jl) documentation. However, you can substitute a
 different MPI executable here if one is already configured on your system.

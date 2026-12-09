@@ -63,7 +63,7 @@ function run_simulation(
 ````
 
 ## Initialize simulation
-No changes need to made to this section of the code from the previous
+No changes need to be made to this section of the code from the previous
 [2c) Honeycomb Holstein Model with Checkpointing](@ref) tutorial.
 
 ````julia
@@ -132,7 +132,7 @@ in the metadata dictionary.
 ````
 
 ## Initialize model
-No changes need to made to this section of the code from the previous
+No changes need to be made to this section of the code from the previous
 [2c) Honeycomb Holstein Model with Checkpointing](@ref) tutorial.
 
 ````julia
@@ -196,7 +196,7 @@ No changes need to made to this section of the code from the previous
             tight_binding_model = tight_binding_model
         )
 
-        # Define a dispersionless electron-phonon mode to live on each site in the lattice.
+        # Define a dispersionless electron-phonon mode to live on the first sublattice.
         phonon_1 = PhononMode(
             basis_vec = r1,
             Ω_mean = Ω
@@ -302,7 +302,7 @@ function to calculate the total number of orbitals in our system.
 ````
 
 ## Initialize measurements
-No changes need to made to this section of the code from the previous
+No changes need to be made to this section of the code from the previous
 [2c) Honeycomb Holstein Model with Checkpointing](@ref) tutorial.
 
 ````julia
@@ -322,19 +322,19 @@ No changes need to made to this section of the code from the previous
             correlation = "greens",
             time_displaced = true,
             pairs = [
-                # Measure green's functions for all pairs or orbitals.
+                # Measure Green's functions for all pairs of orbitals.
                 (1, 1), (2, 2), (1, 2)
             ]
         )
 
-        # Initialize the single-particle electron Green's function measurement.
+        # Initialize the phonon Green's function measurement.
         initialize_correlation_measurements!(
             measurement_container = measurement_container,
             model_geometry = model_geometry,
             correlation = "phonon_greens",
             time_displaced = true,
             pairs = [
-                # Measure green's functions for all pairs of modes.
+                # Measure Green's functions for all pairs of modes.
                 (1, 1), (2, 2), (1, 2)
             ]
         )
@@ -447,7 +447,7 @@ instance `chemical_potential_tuner` from the checkpoint file.
 ````
 
 ## Setup DQMC simulation
-No changes need to made to this section of the code from the previous
+No changes need to be made to this section of the code from the previous
 [2c) Honeycomb Holstein Model with Checkpointing](@ref) tutorial.
 
 ````julia
@@ -469,7 +469,7 @@ No changes need to made to this section of the code from the previous
     # Allocate equal-time electron Green's function matrix.
     G = zeros(eltype(B[1]), size(B[1]))
 
-    # Initialize electron Green's function matrix, also calculating the matrix determinant as the same time.
+    # Initialize electron Green's function matrix, also calculating the matrix determinant at the same time.
     logdetG, sgndetG = dqmcf.calculate_equaltime_greens!(G, fermion_greens_calculator)
 
     # Allocate matrices for various time-displaced Green's function matrices.
@@ -477,17 +477,17 @@ No changes need to made to this section of the code from the previous
     G_τ0 = similar(G) # G(τ,0)
     G_0τ = similar(G) # G(0,τ)
 
-    # Initialize diagnostic parameters to asses numerical stability.
+    # Initialize diagnostic parameters to assess numerical stability.
     δG = zero(logdetG)
     δθ = zero(logdetG)
 ````
 
 ## Setup EFA-HMC Updates
-No changes need to made to this section of the code from the previous
+No changes need to be made to this section of the code from the previous
 [2c) Honeycomb Holstein Model with Checkpointing](@ref) tutorial.
 
 ````julia
-    # Initialize Hamiltonian/Hybrid monte carlo (HMC) updater.
+    # Initialize Hamiltonian/Hybrid Monte Carlo (HMC) updater.
     hmc_updater = EFAHMCUpdater(
         electron_phonon_parameters = electron_phonon_parameters,
         G = G, Nt = Nt, Δt = π/(2*Nt)
@@ -496,8 +496,8 @@ No changes need to made to this section of the code from the previous
 
 ## Thermalize system
 Here we need to add a call to the [`update_chemical_potential!`](@ref) function
-after completing the updates but before writing the checkpoint file is written.
-And again, we need to make sure the include the `chemical_potential_tuner` in the checkpoint file.
+after completing the updates but before the checkpoint file is written.
+And again, we need to make sure to include the `chemical_potential_tuner` in the checkpoint file.
 
 ````julia
     # Iterate over number of thermalization updates to perform.
@@ -524,7 +524,7 @@ And again, we need to make sure the include the `chemical_potential_tuner` in th
             B = B, rng = rng
         )
 
-        # Record whether the reflection update was accepted or rejected.
+        # Record whether the swap update was accepted or rejected.
         metadata["swap_acceptance_rate"] += accepted
 
         # Perform an HMC update.
@@ -568,8 +568,8 @@ And again, we need to make sure the include the `chemical_potential_tuner` in th
 
 ## Make measurements
 Here we need to add a call to the [`update_chemical_potential!`](@ref) function
-after making and writing measurements but before writing the checkpoint file is written.
-And again, we need to make sure the include the `chemical_potential_tuner` in the checkpoint file.
+after making and writing measurements but before the checkpoint file is written.
+And again, we need to make sure to include the `chemical_potential_tuner` in the checkpoint file.
 
 ````julia
     # Reset diagnostic parameters used to monitor numerical stability to zero.
@@ -603,7 +603,7 @@ And again, we need to make sure the include the `chemical_potential_tuner` in th
             B = B, rng = rng
         )
 
-        # Record whether the reflection update was accepted or rejected.
+        # Record whether the swap update was accepted or rejected.
         metadata["swap_acceptance_rate"] += accepted
 
         # Perform an HMC update.
@@ -629,7 +629,7 @@ And again, we need to make sure the include the `chemical_potential_tuner` in th
             coupling_parameters = (electron_phonon_parameters,)
         )
 
-        # Write the bin-averaged measurements to file if update ÷ bin_size == 0.
+        # Write the bin-averaged measurements to file once bin_size measurements have been accumulated.
         write_measurements!(
             measurement_container = measurement_container,
             simulation_info = simulation_info,
@@ -667,7 +667,7 @@ And again, we need to make sure the include the `chemical_potential_tuner` in th
 ````
 
 ## Merge binned data
-No changes need to made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
+No changes need to be made to this section of the code from the previous [2a) Honeycomb Holstein Model](@ref) tutorial.
 
 ````julia
     # Merge binned data into a single HDF5 file.
@@ -695,11 +695,11 @@ of the chemical potential and density tuning process.
 ````
 
 ## Post-process results
-No changes need to made to this section of the code from the previous
+No changes need to be made to this section of the code from the previous
 [2c) Honeycomb Holstein Model with Checkpointing](@ref) tutorial.
 
 ````julia
-    # Process the simulation results, calculating final error bars for all measurements.
+    # Process the simulation results, calculating final error bars for all measurements,
     # writing final statistics to CSV files.
     process_measurements(
         comm,
@@ -724,7 +724,7 @@ No changes need to made to this section of the code from the previous
         ]
     )
 
-    # Record the AFM correlation ratio mean and standard deviation.
+    # Record the CDW correlation ratio mean and standard deviation.
     metadata["Rcdw_mean_real"] = real(Rcdw)
     metadata["Rcdw_mean_imag"] = imag(Rcdw)
     metadata["Rcdw_std"] = ΔRcdw
@@ -777,6 +777,9 @@ if abspath(PROGRAM_FILE) == @__FILE__
         N_bins = parse(Int, ARGS[10]), # Number of times bin-averaged measurements are written to file.
         checkpoint_freq = parse(Float64, ARGS[11]), # Frequency with which checkpoint files are written in hours.
     )
+
+    # Finalize MPI.
+    MPI.Finalize()
 end
 ````
 

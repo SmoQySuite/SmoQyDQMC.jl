@@ -7,7 +7,7 @@ Download this example as a [Julia script](../assets/scripts/tutorials/hubbard_sq
 
 This tutorial will build on the previous [1a) Square Hubbard Model](@ref) tutorial, demonstrating
 how to add parallelization with MPI using the [MPI.jl](https://github.com/JuliaParallel/MPI.jl.git) package.
-By this we mean that each MPI process will act as independent walker, running it's own independent DQMC simulation,
+By this we mean that each MPI process will act as an independent walker, running its own independent DQMC simulation,
 with the final reported estimates for measured quantities being the average across all walkers.
 
 The exposition in this tutorial will focus on the changes that need to be made to the [1a) Square Hubbard Model](@ref)
@@ -63,8 +63,8 @@ MPI process ID `pID`, which can be retrieved using the
 [`MPI.Comm_rank`](https://juliaparallel.org/MPI.jl/stable/reference/comm/#MPI.Comm_rank)
 function.
 
-We also the [`initialize_datafolder`](@ref) function such that it takes the `comm` as the
-first argument. This ensures that all the MPI processes remained synchronized, and none
+We also call the [`initialize_datafolder`](@ref) function such that it takes the `comm` as the
+first argument. This ensures that all the MPI processes remain synchronized, and none
 try proceeding beyond this point until the data folder has been initialized.
 
 ````julia
@@ -88,7 +88,7 @@ try proceeding beyond this point until the data folder has been initialized.
 ````
 
 ## Initialize simulation metadata
-No changes need to made to this section of the code from the previous [1a) Square Hubbard Model](@ref) tutorial.
+No changes need to be made to this section of the code from the previous [1a) Square Hubbard Model](@ref) tutorial.
 
 ````julia
     # Initialize random number generator
@@ -112,7 +112,7 @@ No changes need to made to this section of the code from the previous [1a) Squar
 ````
 
 ## Initialize model
-No changes need to made to this section of the code from the previous [1a) Square Hubbard Model](@ref) tutorial.
+No changes need to be made to this section of the code from the previous [1a) Square Hubbard Model](@ref) tutorial.
 
 ````julia
     # Define unit cell.
@@ -139,7 +139,7 @@ No changes need to made to this section of the code from the previous [1a) Squar
         displacement = [1, 0]
     )
 
-    # Add this bond definition to the model, by adding it the model_geometry.
+    # Add this bond definition to the model, by adding it to the model_geometry.
     bond_px_id = add_bond!(model_geometry, bond_px)
 
     # Define the nearest-neighbor bond in +y direction.
@@ -148,7 +148,7 @@ No changes need to made to this section of the code from the previous [1a) Squar
         displacement = [0, 1]
     )
 
-    # Add this bond definition to the model, by adding it the model_geometry.
+    # Add this bond definition to the model, by adding it to the model_geometry.
     bond_py_id = add_bond!(model_geometry, bond_py)
 
     # Define the nearest-neighbor bond in -x direction.
@@ -158,7 +158,7 @@ No changes need to made to this section of the code from the previous [1a) Squar
         displacement = [-1, 0]
     )
 
-    # Add this bond definition to the model, by adding it the model_geometry.
+    # Add this bond definition to the model, by adding it to the model_geometry.
     bond_nx_id = add_bond!(model_geometry, bond_nx)
 
     # Define the nearest-neighbor bond in -y direction.
@@ -168,7 +168,7 @@ No changes need to made to this section of the code from the previous [1a) Squar
         displacement = [0, -1]
     )
 
-    # Add this bond definition to the model, by adding it the model_geometry.
+    # Add this bond definition to the model, by adding it to the model_geometry.
     bond_ny_id = add_bond!(model_geometry, bond_ny)
 
     # Define the next-nearest-neighbor bond in +x+y direction.
@@ -177,7 +177,7 @@ No changes need to made to this section of the code from the previous [1a) Squar
         displacement = [1, 1]
     )
 
-    # Add this bond definition to the model, by adding it the model_geometry.
+    # Add this bond definition to the model, by adding it to the model_geometry.
     bond_pxpy_id = add_bond!(model_geometry, bond_pxpy)
 
     # Define the next-nearest-neighbor bond in +x-y direction.
@@ -186,7 +186,7 @@ No changes need to made to this section of the code from the previous [1a) Squar
         displacement = [1, -1]
     )
 
-    # Add this bond definition to the model, by adding it the model_geometry.
+    # Add this bond definition to the model, by adding it to the model_geometry.
     bond_pxny_id = add_bond!(model_geometry, bond_pxny)
 
     # Set nearest-neighbor hopping amplitude to unity,
@@ -200,7 +200,7 @@ No changes need to made to this section of the code from the previous [1a) Squar
         t_mean = [t, t, t′, t′], # defines corresponding mean hopping amplitude
         t_std = [0., 0., 0., 0.], # defines corresponding standard deviation in hopping amplitude
         ϵ_mean = [0.], # set mean on-site energy for each orbital in unit cell
-        ϵ_std = [0.], # set standard deviation of on-site energy or each orbital in unit cell
+        ϵ_std = [0.], # set standard deviation of on-site energy for each orbital in unit cell
         μ = μ # set chemical potential
     )
 
@@ -223,7 +223,7 @@ No changes need to made to this section of the code from the previous [1a) Squar
 ````
 
 ## Initialize model parameters
-No changes need to made to this section of the code from the previous [1a) Square Hubbard Model](@ref) tutorial.
+No changes need to be made to this section of the code from the previous [1a) Square Hubbard Model](@ref) tutorial.
 
 ````julia
     # Initialize tight-binding parameters.
@@ -250,7 +250,7 @@ No changes need to made to this section of the code from the previous [1a) Squar
 ````
 
 ## Initialize measurements
-No changes need to made to this section of the code from the previous [1a) Square Hubbard Model](@ref) tutorial.
+No changes need to be made to this section of the code from the previous [1a) Square Hubbard Model](@ref) tutorial.
 
 ````julia
     # Initialize the container that measurements will be accumulated into.
@@ -315,7 +315,7 @@ No changes need to made to this section of the code from the previous [1a) Squar
 ````
 
 ## Setup DQMC simulation
-No changes need to made to this section of the code from the previous [1a) Square Hubbard Model](@ref) tutorial.
+No changes need to be made to this section of the code from the previous [1a) Square Hubbard Model](@ref) tutorial.
 
 ````julia
     # Allocate FermionPathIntegral type for spin-up electrons.
@@ -356,7 +356,7 @@ No changes need to made to this section of the code from the previous [1a) Squar
     Gdn = zeros(eltype(Bdn[1]), size(Bdn[1]))
 
     # Initialize the spin-up and spin-down electron Green's function matrices, also
-    # calculating their respective determinants as the same time.
+    # calculating their respective determinants at the same time.
     logdetGup, sgndetGup = dqmcf.calculate_equaltime_greens!(Gup, fermion_greens_calculator_up)
     logdetGdn, sgndetGdn = dqmcf.calculate_equaltime_greens!(Gdn, fermion_greens_calculator_dn)
 
@@ -368,13 +368,15 @@ No changes need to made to this section of the code from the previous [1a) Squar
     Gdn_τ0 = similar(Gdn) # Gdn(τ,0)
     Gdn_0τ = similar(Gdn) # Gdn(0,τ)
 
-    # Initialize diagnostic parameters to asses numerical stability.
+    # Initialize diagnostic parameters to assess numerical stability.
     δG = zero(logdetGup)
     δθ = zero(logdetGup)
 ````
 
 ## Thermalize system
-No changes need to made to this section of the code from the previous [1a) Square Hubbard Model](@ref) tutorial.
+The only change we make to this section of the code from the previous [1a) Square Hubbard Model](@ref) tutorial
+is to set `update_stabilization_frequency = true` when calling [`local_updates!`](@ref), so that the numerical
+stabilization frequency is increased whenever the numerical error `δG` exceeds `δG_max`.
 
 ````julia
     # Iterate over number of thermalization updates to perform.
@@ -396,7 +398,7 @@ No changes need to made to this section of the code from the previous [1a) Squar
         # Record whether reflection update was accepted or not.
         metadata["reflection_acceptance_rate"] += accepted
 
-        # Perform sweep all imaginary-time slice and orbitals, attempting an update to every HS field.
+        # Perform a sweep through all imaginary-time slices and orbitals, attempting an update to every HS field.
         (acceptance_rate, logdetGup, sgndetGup, logdetGdn, sgndetGdn, δG, δθ) = local_updates!(
             Gup, logdetGup, sgndetGup, Gdn, logdetGdn, sgndetGdn,
             hst_parameters,
@@ -414,7 +416,8 @@ No changes need to made to this section of the code from the previous [1a) Squar
 ````
 
 ## Make measurements
-No changes need to made to this section of the code from the previous [1a) Square Hubbard Model](@ref) tutorial.
+Again, the only change we make to this section of the code from the previous [1a) Square Hubbard Model](@ref) tutorial
+is to set `update_stabilization_frequency = true` when calling [`local_updates!`](@ref).
 
 ````julia
     # Reset diagnostic parameters used to monitor numerical stability to zero.
@@ -446,7 +449,7 @@ No changes need to made to this section of the code from the previous [1a) Squar
             # Record whether reflection update was accepted or not.
             metadata["reflection_acceptance_rate"] += accepted
 
-            # Perform sweep all imaginary-time slice and orbitals, attempting an update to every HS field.
+            # Perform a sweep through all imaginary-time slices and orbitals, attempting an update to every HS field.
             (acceptance_rate, logdetGup, sgndetGup, logdetGdn, sgndetGdn, δG, δθ) = local_updates!(
                 Gup, logdetGup, sgndetGup, Gdn, logdetGdn, sgndetGdn,
                 hst_parameters,
@@ -476,7 +479,7 @@ No changes need to made to this section of the code from the previous [1a) Squar
             coupling_parameters = (hubbard_parameters, hst_parameters)
         )
 
-        # Write the bin-averaged measurements to file if update ÷ bin_size == 0.
+        # Write the bin-averaged measurements to file once bin_size measurements have been accumulated.
         write_measurements!(
             measurement_container = measurement_container,
             simulation_info = simulation_info,
@@ -489,7 +492,7 @@ No changes need to made to this section of the code from the previous [1a) Squar
 ````
 
 ## Merge binned data
-No changes need to made to this section of the code from the previous [1a) Square Hubbard Model](@ref) tutorial.
+No changes need to be made to this section of the code from the previous [1a) Square Hubbard Model](@ref) tutorial.
 
 ````julia
     # Merge binned data into a single HDF5 file.
@@ -497,7 +500,7 @@ No changes need to made to this section of the code from the previous [1a) Squar
 ````
 
 ## Record simulation metadata
-No changes need to made to this section of the code from the previous [1a) Square Hubbard Model](@ref) tutorial.
+No changes need to be made to this section of the code from the previous [1a) Square Hubbard Model](@ref) tutorial.
 
 ````julia
     # Normalize acceptance rate.
@@ -520,7 +523,7 @@ the [`process_measurements`](@ref) and [`compute_correlation_ratio`](@ref) funct
 such that the first argument is the `comm` object, thereby ensuring a parallelized version of each method is called.
 
 ````julia
-    # Process the simulation results, calculating final error bars for all measurements.
+    # Process the simulation results, calculating final error bars for all measurements,
     # writing final statistics to CSV files.
     process_measurements(
         comm;
@@ -566,9 +569,8 @@ Then, we need to make sure to pass the `comm = MPI.COMM_WORLD` to the `run_simul
 At the very end of simulation it is good practice to run the `MPI.Finalize()` function even though
 it is typically not strictly required.
 
-Only execute if the script is run directly from the command line.
-
 ````julia
+# Only execute if the script is run directly from the command line.
 if abspath(PROGRAM_FILE) == @__FILE__
 
     # Initialize MPI
@@ -601,9 +603,9 @@ Here is an example of what the command to run this script might look like:
 ```bash
 mpiexecjl -n 16 julia hubbard_square_mpi.jl 1 5.0 -0.25 -2.0 4 4.0 2000 2000 40 5
 ```
-This will 16 MPI processes, each running and independent simulation using a different random seed
-the final results arrived at by averaging over all 16 walkers.
-Here `mpiexecjl` is the MPI executable that can be easily install using the directions
+This will run 16 MPI processes, each running an independent simulation using a different random seed,
+with the final results arrived at by averaging over all 16 walkers.
+Here `mpiexecjl` is the MPI executable that can be easily installed using the directions
 found [here](https://juliaparallel.org/MPI.jl/stable/usage/#Julia-wrapper-for-mpiexec) in the
 [MPI.jl](https://github.com/JuliaParallel/MPI.jl) documentation. However, you can substitute a
 different MPI executable here if one is already configured on your system.

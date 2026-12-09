@@ -1,12 +1,12 @@
 # # 1a) Square Hubbard Model
 
 # In this example we will work through simulating the repulsive Hubbard model on a square lattice.
-# The Hubbard Hamiltonian for a square lattice given by
+# The Hubbard Hamiltonian for a square lattice is given by
 # ```math
 # \begin{align}
 # \hat{H} = &
-# -t \sum_{\langle i, j \rangle, \sigma} (\hat{c}^{\dagger}_{\sigma,i}, \hat{c}^{\phantom \dagger}_{\sigma,j} + {\rm h.c.})
-# -t^{\prime} \sum_{\langle\langle i, j \rangle\rangle, \sigma} (\hat{c}^{\dagger}_{\sigma,i}, \hat{c}^{\phantom \dagger}_{\sigma,j} + {\rm h.c.}) \\
+# -t \sum_{\langle i, j \rangle, \sigma} (\hat{c}^{\dagger}_{\sigma,i} \hat{c}^{\phantom \dagger}_{\sigma,j} + {\rm h.c.})
+# -t^{\prime} \sum_{\langle\langle i, j \rangle\rangle, \sigma} (\hat{c}^{\dagger}_{\sigma,i} \hat{c}^{\phantom \dagger}_{\sigma,j} + {\rm h.c.}) \\
 # & + U \sum_i (\hat{n}_{\uparrow,i}-\tfrac{1}{2})(\hat{n}_{\downarrow,i}-\tfrac{1}{2})
 # - \mu \sum_{i,\sigma} \hat{n}_{\sigma,i},
 # \end{align}
@@ -16,7 +16,7 @@
 # is the spin-``\sigma`` electron number operator for site ``i``. In the above Hamiltonian ``(t^{\prime}) \ t`` is the (next-) nearest-neighbor hopping amplitude
 # and ``U > 0`` controls the strength of the on-site Hubbard repulsion.
 # Lastly, we note the system is half-filled and particle-hole symmetric when the next-nearest-neighbor hopping amplitude
-# and the chemical potential is zero ``(t^{\prime} = \mu = 0.0),`` in which case there is no sign problem.
+# and the chemical potential are zero ``(t^{\prime} = \mu = 0.0),`` in which case there is no sign problem.
 
 # ## [Import packages](@id hubbard_square_import_packages)
 # Let us begin by importing [SmoQyDQMC.jl](https://github.com/SmoQySuite/SmoQyDQMC.jl.git), and its relevant submodules.
@@ -31,7 +31,7 @@ import SmoQyDQMC.JDQMCFramework as dqmcf
 # a determinant quantum Monte Carlo (DQMC) code, taking care of things like numerical stabilization.
 # We will see how to leverage both these packages in this tutorial.
 
-# We will also  use the Standard Library packages [Random](https://docs.julialang.org/en/v1/stdlib/Random/)
+# We will also use the Standard Library packages [Random](https://docs.julialang.org/en/v1/stdlib/Random/)
 # and [Printf](https://docs.julialang.org/en/v1/stdlib/Printf/) for random number generation and C-style string
 # formatting, respectively.
 
@@ -40,7 +40,7 @@ using Printf
 
 # ## Specify simulation parameters
 
-# The entire main body of the simulation we will wrapped in a top-level function named `run_simulation`
+# The entire main body of the simulation will be wrapped in a top-level function named `run_simulation`
 # that will take as keyword arguments various model and simulation parameters that we may want to change.
 # The function arguments with default values are ones that are typically left unchanged between simulations.
 # The specific meaning of each argument will be discussed in more detail in later sections of the tutorial.
@@ -69,9 +69,9 @@ function run_simulation(;
 
 # ## [Initialize simulation](@id hubbard_square_initialize_simulation)
 # In this first part of the script we name and initialize our simulation, creating the data folder our simulation results will be written to.
-# This is done by initializing an instances of the [`SimulationInfo`](@ref) type, and then calling the [`initialize_datafolder`](@ref) function.
+# This is done by initializing an instance of the [`SimulationInfo`](@ref) type, and then calling the [`initialize_datafolder`](@ref) function.
 
-# Note that the `write_bins_concurrent` keyword arguments controls whether or not binned simulation measurement data
+# Note that the `write_bins_concurrent` keyword argument controls whether or not binned simulation measurement data
 # is written to HDF5 file during the simulation, or held in memory and only written to file once the simulation is complete.
 # Here we decide how to set `write_bins_concurrent` based on the system size being simulated.
 # This is because when performing simulations of small systems that do not take very long, writing data to file too frequently can
@@ -121,8 +121,8 @@ function run_simulation(;
 # distinguish simulations that use the same parameters and are only different in the random seed used to initialize the simulation.
 # A valid `sID` is any positive integer greater than zero, and is used when naming the data folder the simulation results will be written to.
 # Specifically, the actual data folder created above will be `"$(filepath)/$(datafolder_prefix)-$(sID)"`.
-# Note that if you set `sID = 0`, then it will instead be assigned smallest previously unused integer value. For instance, suppose the directory
-# `"$(filepath)/$(datafolder_prefix)-1"` already exits. Then if you pass `sID = 0` to [`SimulationInfo`](@ref), then the simulation ID
+# Note that if you set `sID = 0`, then it will instead be assigned the smallest previously unused integer value. For instance, suppose the directory
+# `"$(filepath)/$(datafolder_prefix)-1"` already exists. Then if you pass `sID = 0` to [`SimulationInfo`](@ref), then the simulation ID
 # `sID = 2` will be used instead, and a directory `"$(filepath)/$(datafolder_prefix)-2"` will be created.
 
 # Another useful resource in the documentation is the [Simulation Output Overview](@ref) page, which describes the output written to the
@@ -130,16 +130,16 @@ function run_simulation(;
 
 # ## Initialize model
 
-# The next step is define the model we wish to simulate.
+# The next step is to define the model we wish to simulate.
 # In this example the relevant model parameters are the Hubbard interaction strength ``U`` (`U`), chemical potential ``\mu`` (`μ`),
 # next-nearest-neighbor hopping amplitude ``t^\prime`` (`t′`) and lattice size ``L`` (`L`).
 
 # First we define the lattice geometry for our model, relying on the
 # [LatticeUtilities](https://github.com/SmoQySuite/LatticeUtilities.jl.git) package to do so.
-# We define a the unit cell and size of our finite lattice using the [`UnitCell`](https://smoqysuite.github.io/LatticeUtilities.jl/stable/api/#LatticeUtilities.UnitCell)
+# We define the unit cell and size of our finite lattice using the [`UnitCell`](https://smoqysuite.github.io/LatticeUtilities.jl/stable/api/#LatticeUtilities.UnitCell)
 # and [`Lattice`](https://smoqysuite.github.io/LatticeUtilities.jl/stable/api/#LatticeUtilities.Lattice) types, respectively.
 # Lastly, we define various instances of the [`Bond`](https://smoqysuite.github.io/LatticeUtilities.jl/stable/api/#LatticeUtilities.Bond) type to represent the
-# the nearest-neighbor and next-nearest-neighbor bonds.
+# nearest-neighbor and next-nearest-neighbor bonds.
 # All of this information regarding the lattice geometry is then stored in an instance of the [`ModelGeometry`](@ref) type.
 # Further documentation, with usage examples, for [LatticeUtilities](https://github.com/SmoQySuite/LatticeUtilities.jl.git) package
 # can be found [here](https://smoqysuite.github.io/LatticeUtilities.jl/stable/).
@@ -168,7 +168,7 @@ function run_simulation(;
         displacement = [1, 0]
     )
 
-    ## Add this bond definition to the model, by adding it the model_geometry.
+    ## Add this bond definition to the model, by adding it to the model_geometry.
     bond_px_id = add_bond!(model_geometry, bond_px)
 
     ## Define the nearest-neighbor bond in +y direction.
@@ -177,7 +177,7 @@ function run_simulation(;
         displacement = [0, 1]
     )
 
-    ## Add this bond definition to the model, by adding it the model_geometry.
+    ## Add this bond definition to the model, by adding it to the model_geometry.
     bond_py_id = add_bond!(model_geometry, bond_py)
 
     ## Define the nearest-neighbor bond in -x direction.
@@ -187,7 +187,7 @@ function run_simulation(;
         displacement = [-1, 0]
     )
 
-    ## Add this bond definition to the model, by adding it the model_geometry.
+    ## Add this bond definition to the model, by adding it to the model_geometry.
     bond_nx_id = add_bond!(model_geometry, bond_nx)
 
     ## Define the nearest-neighbor bond in -y direction.
@@ -197,7 +197,7 @@ function run_simulation(;
         displacement = [0, -1]
     )
 
-    ## Add this bond definition to the model, by adding it the model_geometry.
+    ## Add this bond definition to the model, by adding it to the model_geometry.
     bond_ny_id = add_bond!(model_geometry, bond_ny)
 
     ## Define the next-nearest-neighbor bond in +x+y direction.
@@ -206,7 +206,7 @@ function run_simulation(;
         displacement = [1, 1]
     )
 
-    ## Add this bond definition to the model, by adding it the model_geometry.
+    ## Add this bond definition to the model, by adding it to the model_geometry.
     bond_pxpy_id = add_bond!(model_geometry, bond_pxpy)
 
     ## Define the next-nearest-neighbor bond in +x-y direction.
@@ -215,7 +215,7 @@ function run_simulation(;
         displacement = [1, -1]
     )
 
-    ## Add this bond definition to the model, by adding it the model_geometry.
+    ## Add this bond definition to the model, by adding it to the model_geometry.
     bond_pxny_id = add_bond!(model_geometry, bond_pxny)
 
 # Next we specify the non-interacting tight-binding term in our Hamiltonian with the [`TightBindingModel`](@ref) type.
@@ -231,7 +231,7 @@ function run_simulation(;
         t_mean = [t, t, t′, t′], # defines corresponding mean hopping amplitude
         t_std = [0., 0., 0., 0.], # defines corresponding standard deviation in hopping amplitude
         ϵ_mean = [0.], # set mean on-site energy for each orbital in unit cell
-        ϵ_std = [0.], # set standard deviation of on-site energy or each orbital in unit cell
+        ϵ_std = [0.], # set standard deviation of on-site energy for each orbital in unit cell
         μ  = μ # set chemical potential
     )
 
@@ -250,7 +250,7 @@ function run_simulation(;
 
 # Note that most terms in our model can support random disorder.
 # However, we have suppressed this behavior by setting all relevant standard deviations in model values to zero.
-# If these standard deviations were not specified they would have also defaulted to zero
+# If these standard deviations were not specified they would have also defaulted to zero.
 # We explicitly set them to zero here to simply highlight the presence of this functionality even though we are not using it.
 
 # Lastly, the [`model_summary`](@ref) function is used to write a `model_summary.toml` file,
@@ -291,7 +291,7 @@ function run_simulation(;
 # to decouple the local Hubbard interaction, thereby introducing the HS fields that will be sampled during the simulation.
 # The [SmoQyDQMC.jl](https://github.com/SmoQySuite/SmoQyDQMC.jl.git) package implements four types of Hubbard-Stratonovich transformations
 # for decoupling the local Hubbard interaction, represented by the four types [`HubbardDensityHirschHST`](@ref), [`HubbardDensityGaussHermiteHST`](@ref),
-# [`HubbardSpinHirschHST`](@ref) and [`HubbardSpinGaussHermiteHST`]. In this example we will use the [`HubbardSpinHirschHST`](@ref) type
+# [`HubbardSpinHirschHST`](@ref) and [`HubbardSpinGaussHermiteHST`](@ref). In this example we will use the [`HubbardSpinHirschHST`](@ref) type
 # to decouple the local Hubbard interactions.
 
     ## Apply Spin Hirsch Hubbard-Stratonovich (HS) transformation to decouple the Hubbard interaction,
@@ -302,7 +302,7 @@ function run_simulation(;
         rng = rng
     )
 
-# ## [Initialize measurement](@id hubbard_square_initialize_measurements)
+# ## [Initialize measurements](@id hubbard_square_initialize_measurements)
 
 # Having initialized both our model and the corresponding model parameters,
 # the next step is to initialize the various measurements we want to make during our DQMC simulation.
@@ -360,7 +360,7 @@ function run_simulation(;
         pairs = [(1, 1)]
     )
 
-# We also want to define define what we term a composite correlation measurement to measure
+# We also want to define what we term a composite correlation measurement to measure
 # d-wave pairing tendencies in our Hubbard model. Specifically, we would like to measure the d-wave pair susceptibility
 # ```math
 # \chi_d(\mathbf{q}) = \frac{1}{L^2} \int_0^\beta d\tau \sum_{\mathbf{r}, \mathbf{i}} e^{-\text{i}\mathbf{q}\cdot\mathbf{r}}
@@ -391,7 +391,7 @@ function run_simulation(;
     )
 
 # ## [Setup DQMC simulation](@id hubbard_square_setup_dqmc)
-# This section of the code sets up the DQMC simulation by allocating the initializing the relevant types and arrays we will need in the simulation.
+# This section of the code sets up the DQMC simulation by allocating and initializing the relevant types and arrays we will need in the simulation.
 
 # This portion of code is perhaps the most opaque and difficult to understand, and quite a bit of exposition is included describing it.
 # That said, you do not need to fully comprehend everything that goes on in this section as most of it is fairly boilerplate,
@@ -406,7 +406,7 @@ function run_simulation(;
 # \hat{H}_l = \sum_\sigma \hat{\mathbf{c}}_\sigma^\dagger \left[ H_{\sigma,l} \right] \hat{\mathbf{c}}_\sigma
 # = \sum_\sigma \hat{\mathbf{c}}_\sigma^\dagger \left[ K_{\sigma,l} + V_{\sigma,l} \right] \hat{\mathbf{c}}_\sigma,
 # ```
-# at imaginary-time ``\tau = \Delta\tau \cdot l``.
+# at imaginary-time ``\tau = \Delta\tau \cdot l``,
 # where ``\hat{\mathbf{c}}_\sigma \ (\hat{\mathbf{c}}_\sigma^\dagger)`` is a column (row) vector of spin-``\sigma`` electron annihilation (creation) operators for each orbital in the lattice.
 # Here ``H_{\sigma,l}`` is the spin-``\sigma`` Hamiltonian matrix for imaginary-time ``\tau``, which can be expressed as the sum of the
 # electron kinetic and potential energy matrices ``K_{\sigma,l}`` and ``V_{\sigma,l}``, respectively.
@@ -420,7 +420,7 @@ function run_simulation(;
 # This is important, as the Hubbard-Stratonovich transform represented by the
 # [`HubbardSpinHirschHST`](@ref) type used in this example is real if ``U \ge 0`` and complex if ``U < 0``. Therefore, we need to set
 # `forced_complex_potential = (U < 0)` to account for this fact if we want this example to work for both repulsive and attractive Hubbard interactions.
-# The opposite would be true if we had instead used [`HubbardDensityHirschHST`](@ref) decoupling scheme instead.
+# The opposite would be true if we had instead used the [`HubbardDensityHirschHST`](@ref) decoupling scheme.
 
     ## Allocate FermionPathIntegral type for spin-up electrons.
     fermion_path_integral_up = FermionPathIntegral(
@@ -480,7 +480,7 @@ function run_simulation(;
     Gdn = zeros(eltype(Bdn[1]), size(Bdn[1]))
 
     ## Initialize the spin-up and spin-down electron Green's function matrices, also
-    ## calculating their respective determinants as the same time.
+    ## calculating their respective determinants at the same time.
     logdetGup, sgndetGup = dqmcf.calculate_equaltime_greens!(Gup, fermion_greens_calculator_up)
     logdetGdn, sgndetGdn = dqmcf.calculate_equaltime_greens!(Gdn, fermion_greens_calculator_dn)
 
@@ -496,7 +496,7 @@ function run_simulation(;
     Gdn_τ0 = similar(Gdn) # Gdn(τ,0)
     Gdn_0τ = similar(Gdn) # Gdn(0,τ)
 
-# Lastly, we initialize two diagnostic parameters `δG` and `δθ` to asses numerical stability during the simulation.
+# Lastly, we initialize two diagnostic parameters `δG` and `δθ` to assess numerical stability during the simulation.
 # The `δG`  parameter is particularly important to keep track of during the simulation, and is defined as
 # ```math
 # \delta G = \max \left( | G^{\rm stab.}_\sigma(0,0) - G^{\rm naive}_\sigma(0,0) | \right),
@@ -505,7 +505,7 @@ function run_simulation(;
 # The ``\delta \theta`` diagnostic parameter reports the error in the phase of the fermion determinant as it can in general be complex,
 # but this is less important to keep track of in most situations.
 
-    ## Initialize diagnostic parameters to asses numerical stability.
+    ## Initialize diagnostic parameters to assess numerical stability.
     δG = zero(logdetGup)
     δθ = zero(logdetGup)
 
@@ -515,13 +515,13 @@ function run_simulation(;
 # In this example we perform two types of updates.
 
 # We use the [`local_updates!`](@ref) function to attempt a local update to every HS field.
-# Additionally, if the [`local_updates!`](@ref) argument `update_stabilization_frequency = true`, then the `δG_max` parameter acts a maximum threshold for `δG`.
-# If `δG` exceeds `δG_max`, then `n_stab` is decrement by one (the frequency of numerical stabilization is increased) and `δG` is reset to zero.
+# Additionally, if the [`local_updates!`](@ref) argument `update_stabilization_frequency = true`, then the `δG_max` parameter acts as a maximum threshold for `δG`.
+# If `δG` exceeds `δG_max`, then `n_stab` is decremented by one (the frequency of numerical stabilization is increased) and `δG` is reset to zero.
 # In the case `update_stabilization_frequency = false`,
 # then `δG_max` doesn't do anything and `n_stab` remains unchanged during the simulation,
-# with `δG` is simply reporting the maximum observed numerical error during the simulation.
+# with `δG` simply reporting the maximum observed numerical error during the simulation.
 
-# We also use the [`reflection_update!`](@ref) function to perform a reflection update on a randomly selected sites in the lattice
+# We also use the [`reflection_update!`](@ref) function to perform a reflection update on a randomly selected site in the lattice
 # whereby we flip the HS fields on every imaginary-time slice for that site
 # i.e. propose an update such that ``s_{i,l} \rightarrow -s_{i,l}`` for all ``l \in [1, L_\tau]``.
 # This type of reflection update [has been shown](https://journals.aps.org/prb/abstract/10.1103/PhysRevB.44.10502)
@@ -548,7 +548,7 @@ function run_simulation(;
         ## Record whether reflection update was accepted or not.
         metadata["reflection_acceptance_rate"] += accepted
 
-        ## Perform sweep all imaginary-time slice and orbitals, attempting an update to every HS field.
+        ## Perform a sweep through all imaginary-time slices and orbitals, attempting an update to every HS field.
         (acceptance_rate, logdetGup, sgndetGup, logdetGdn, sgndetGdn, δG, δθ) = local_updates!(
             Gup, logdetGup, sgndetGup, Gdn, logdetGdn, sgndetGdn,
             hst_parameters,
@@ -568,7 +568,7 @@ function run_simulation(;
 # In this next section of code we continue to sample the HS fields, but we also begin making measurements as well.
 # Here, `N_measurements` refers to the number of times measurements are made using the [`make_measurements!`](@ref) function,
 # and `N_updates` refers to the number of times [`local_updates!`](@ref) and [`reflection_update!`](@ref) are called between measurements being made.
-# The parameter `N_bins` then controls the number of times bin-averaged measurements are stored in an HDF5 that is either stored in memory or written to file,
+# The parameter `N_bins` then controls the number of times bin-averaged measurements are stored in an HDF5 file that is either stored in memory or written to file,
 # subject to the constraint that `(N_measurements % N_bins) == 0`.
 # Therefore, the number of measurements that are averaged over per bin is given by `bin_size = N_measurements ÷ N_bins`.
 # The bin-averaged measurements are written to file once `bin_size` measurements are accumulated using the [`write_measurements!`](@ref) function.
@@ -602,7 +602,7 @@ function run_simulation(;
             ## Record whether reflection update was accepted or not.
             metadata["reflection_acceptance_rate"] += accepted
 
-            ## Perform sweep all imaginary-time slice and orbitals, attempting an update to every HS field.
+            ## Perform a sweep through all imaginary-time slices and orbitals, attempting an update to every HS field.
             (acceptance_rate, logdetGup, sgndetGup, logdetGdn, sgndetGdn, δG, δθ) = local_updates!(
                 Gup, logdetGup, sgndetGup, Gdn, logdetGdn, sgndetGdn,
                 hst_parameters,
@@ -632,7 +632,7 @@ function run_simulation(;
             coupling_parameters = (hubbard_parameters, hst_parameters)
         )
 
-        ## Write the bin-averaged measurements to file if update ÷ bin_size == 0.
+        ## Write the bin-averaged measurements to file once bin_size measurements have been accumulated.
         write_measurements!(
             measurement_container = measurement_container,
             simulation_info = simulation_info,
@@ -676,13 +676,13 @@ function run_simulation(;
 # This includes calculating the final estimates for the mean and error of all measured observables,
 # which will be written to an HDF5 file using the [`process_measurements`](@ref) function.
 # Inside this function the binned data gets further re-binned into `n_bins`,
-# where `n_bins` is any positive integer satisfying the constraints `(N_bins ≥ n_bin)` and `(N_bins % n_bins == 0)`.
+# where `n_bins` is any positive integer satisfying the constraints `(N_bins ≥ n_bins)` and `(N_bins % n_bins == 0)`.
 # Note that the [`process_measurements`](@ref) function has many additional keyword arguments that can be used to control the output.
 # For instance, in this example in addition to writing the statistics to an HDF5 file, we also export the statistics to CSV files
 # by setting `export_to_csv = true`, with additional keyword arguments controlling the formatting of the CSV files.
-# Again, for more information on how to interpret the output refer the [Simulation Output Overview](@ref) page.
+# Again, for more information on how to interpret the output refer to the [Simulation Output Overview](@ref) page.
 
-    ## Process the simulation results, calculating final error bars for all measurements.
+    ## Process the simulation results, calculating final error bars for all measurements,
     ## writing final statistics to CSV files.
     process_measurements(
         datafolder = simulation_info.datafolder,
@@ -701,9 +701,9 @@ function run_simulation(;
 # ```
 # with respect to the equal-time antiferromagnetic (AFM) structure factor ``S_z(\mathbf{Q}_\text{afm})``, where ``S_z(\mathbf{q})`` is the spin-``z``
 # equal-time structure factor and ``\mathbf{Q}_\text{afm} = (\pi/a, \pi/a)`` is the AFM ordering wave-vector.
-# The sum over ``\delta\mathbf{q}`` runs over the four wave-vectors that neighboring ``\mathbf{Q}_\text{afm}.``
+# The sum over ``\delta\mathbf{q}`` runs over the four wave-vectors that neighbor ``\mathbf{Q}_\text{afm}.``
 
-# Here we use the [`compute_correlation_ratio`](@ref) function to compute to compute this correlation ratio.
+# Here we use the [`compute_correlation_ratio`](@ref) function to compute this correlation ratio.
 # Note that the ``\mathbf{Q}_\text{afm}`` is specified using the `q_point` keyword argument, and the four neighboring wave-vectors
 # ``\mathbf{Q}_\text{afm} + \delta\mathbf{q}`` are specified using the `q_neighbors` keyword argument.
 # These wave-vectors are specified using the convention described [here](@ref vector_reporting_conventions) in the [Simulation Output Overview](@ref) page.
@@ -757,7 +757,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
         L = parse(Int, ARGS[5]), # Lattice size.
         β = parse(Float64, ARGS[6]), # Inverse temperature.
         N_therm = parse(Int, ARGS[7]), # Number of thermalization sweeps.
-        N_measurements = parse(Int, ARGS[8]), # Number of measurement to make.
+        N_measurements = parse(Int, ARGS[8]), # Number of measurements to make.
         N_bins = parse(Int, ARGS[9]), # Number of measurement bins.
         N_updates = parse(Int, ARGS[10]) # Number of updates per measurement.
     )
@@ -769,7 +769,7 @@ end
 # ```
 # runs a DQMC simulation of a ``N = 4 \times 4`` doped square Hubbard model at inverse temperature ``\beta = 4.0``
 # with interaction strength ``U = 5.0,`` chemical potential ``\mu = -2.0`` and next-nearest-neighbor hopping amplitude ``t^\prime = -0.25``.
-# In the DQMC simulation, ``2,000`` sweeps through the lattice are be performed to thermalize the system.
+# In the DQMC simulation, ``2,000`` sweeps through the lattice are performed to thermalize the system.
 # Then ``2,000`` measurements are made, each separated by ``5`` updates to the HS fields.
 # Therefore, a total of ``2,000 \times 5 = 10,000`` updates are performed during the measurement phase of the simulation.
 # During the simulation, bin-averaged measurements are written to file or stored in memory ``40`` times,
