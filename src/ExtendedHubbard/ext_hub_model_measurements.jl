@@ -52,11 +52,15 @@ function measure_ext_hub_energy(
         n_j_dn = 1 - Gdn[j,j]
         # get interaction strength
         Vij = V′[n]
+        # same-spin exchange contribution from Wick's theorem,
+        # ⟨n_iσ⋅n_jσ⟩ = ⟨n_iσ⟩⋅⟨n_jσ⟩ + (δ_ij - G_ji)⋅G_ij
+        δij = (i == j)
+        exchange = (δij - Gup[j,i]) * Gup[i,j] + (δij - Gdn[j,i]) * Gdn[i,j]
         # calculate interaction energy
         if ph_sym_form
-            ϵ += Vij * (n_i_up + n_i_dn - 1) * (n_j_up + n_j_dn - 1)
+            ϵ += Vij * ((n_i_up + n_i_dn - 1) * (n_j_up + n_j_dn - 1) + exchange)
         else
-            ϵ += Vij * (n_i_up + n_i_dn) * (n_j_up + n_j_dn)
+            ϵ += Vij * ((n_i_up + n_i_dn) * (n_j_up + n_j_dn) + exchange)
         end
     end
 

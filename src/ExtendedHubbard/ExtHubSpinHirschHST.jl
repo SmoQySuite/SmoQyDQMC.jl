@@ -1,14 +1,14 @@
 @doc raw"""
     ExtHubSpinHirschHST{T,R} <: AbstractAsymHST{T,R}
 
-This type represent a Hirsch style Hubbard-Stratonovich (HS) transformation used to decouple
+This type represents a Hirsch style Hubbard-Stratonovich (HS) transformation used to decouple
 an extended Hubbard interaction, where the introduced HS fields can take on the values
 ``s = \pm 1``. The decomposition is done using the spin-channel. Here the extended Hubbard
 interaction is expressed as
 ```math
-V(\hat{n}_i-1)(\hat{n}_j) = V\sum_{\sigma,\sigma'} (\hat{n}_{\sigma,i}-\frac{1}{2})\hat{n}_{\sigma',j}-\frac{1}{2}).
+V(\hat{n}_i-1)(\hat{n}_j-1) = V\sum_{\sigma,\sigma'} (\hat{n}_{\sigma,i}-\tfrac{1}{2})(\hat{n}_{\sigma',j}-\tfrac{1}{2}).
 ```
-Then each of the four terms on the right is decouple using a HS transformation of the form
+Then each of the four terms on the right is decoupled using a HS transformation of the form
 ```math
 e^{-\Delta\tau V\left(n_{\sigma}-\tfrac{1}{2}\right)\left(n_{\sigma'}-\tfrac{1}{2}\right)}
  = \gamma\sum_{s=\pm1}e^{-\Delta\tau\alpha(n_{\sigma}-n_{\sigma'})s},
@@ -34,7 +34,7 @@ struct ExtHubSpinHirschHST{T,R} <: AbstractAsymHST{T,R}
     # length of imaginary time axis
     Lτ::Int
 
-    # number of bonds with finite Hubbard U
+    # number of bonds with an extended Hubbard interaction
     N::Int
 
     # each finite extended hubbard interaction
@@ -43,7 +43,7 @@ struct ExtHubSpinHirschHST{T,R} <: AbstractAsymHST{T,R}
     # HST coupling coefficient
     α::Vector{T}
 
-    # site index associated with each Hubbard U
+    # pair of sites (i,j) coupled by each extended Hubbard interaction
     neighbor_table::Matrix{Int}
 
     # Hubbard-Stratonovich fields
@@ -191,7 +191,7 @@ function _local_updates!(
         )
         accepted_spin_flips += accepted
 
-        # update HS field that couple (i,up) electron to (j,down) electron
+        # update HS field that couples (i,down) electron to (j,up) electron
         accepted, logdetGup, sgndetGup, logdetGdn, sgndetGdn = _local_update!(
             Gup, logdetGup, sgndetGup, Bup, Vup,
             Gdn, logdetGdn, sgndetGdn, Bdn, Vdn,
@@ -199,7 +199,7 @@ function _local_updates!(
         )
         accepted_spin_flips += accepted
 
-        # update HS filed that couple (i,down) electron to (i,up) electron
+        # update HS field that couples (i,up) electron to (j,down) electron
         accepted, logdetGdn, sgndetGdn, logdetGup, sgndetGup = _local_update!(
             Gdn, logdetGdn, sgndetGdn, Bdn, Vdn,
             Gup, logdetGup, sgndetGup, Bup, Vup,
@@ -214,7 +214,8 @@ function _local_updates!(
     return acceptance_rate, logdetGup, sgndetGup, logdetGdn, sgndetGdn
 end
 
-# perform a local update for a HS field that couples the densities of different spin species
+# perform a local update for a HS field that couples the densities of different spin species,
+# returning (accepted, logdetGj, sgndetGj, logdetGi, sgndetGi) in the same order as the arguments
 function _local_update!(
     Gj, logdetGj, sgndetGj, Bj, Vj,
     Gi, logdetGi, sgndetGi, Bi, Vi,
@@ -255,7 +256,7 @@ function _local_update!(
         accepted = false
     end
 
-    return (accepted, logdetGi, sgndetGi, logdetGj, sgndetGj)
+    return (accepted, logdetGj, sgndetGj, logdetGi, sgndetGi)
 end
 
 # perform a local update for a HS field that couples the densities of the same spin species

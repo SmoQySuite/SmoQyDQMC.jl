@@ -6,7 +6,7 @@ where the introduced HS fields take on the four discrete values ``s \in \{ -2, -
 
 Specifically, we perform the Gauss-Hermite Hubbard-Stratonovich transformation
 ```math
-e^{-\Delta\tau\left[\tfrac{V}{2}\right](\hat{n}_{\mathbf{i}}+\hat{n}_{\mathbf{j}}-2)^{2}} =
+e^{-\Delta\tau\left[\tfrac{V}{2}\right](\hat{n}_{\mathbf{i}}+\hat{n}_{\mathbf{j}}-2)^{2}}
 = \frac{1}{4}\sum_{s=\pm1,\pm2}e^{-S_{\text{GH}}(s)-\Delta\tau\hat{V}(s)}+\mathcal{O}\left(\left[\tfrac{\Delta\tau V}{2}\right]^{4}\right)
 ```
 where ``\hat{V}(s) = \alpha\eta(s)(\hat{n}_{\mathbf{i}}+\hat{n}_{\mathbf{j}}-2)`` and ``\alpha=\sqrt{\frac{-V}{2\Delta\tau}}``.
@@ -31,7 +31,7 @@ struct ExtHubDensityGaussHermiteHST{T,R} <: AbstractSymHST{T,R}
     # length of imaginary time axis
     Lτ::Int
 
-    # number of bonds with finite Hubbard U
+    # number of bonds with an extended Hubbard interaction
     N::Int
 
     # each finite extended hubbard interaction
@@ -40,7 +40,7 @@ struct ExtHubDensityGaussHermiteHST{T,R} <: AbstractSymHST{T,R}
     # HST coupling coefficient
     α::Vector{T}
 
-    # site index associated with each Hubbard U
+    # pair of sites (i,j) coupled by each extended Hubbard interaction
     neighbor_table::Matrix{Int}
 
     # Hubbard-Stratonovich fields
@@ -185,8 +185,8 @@ function _initialize!(
     # make sure bosonic actions match
     @assert fermion_path_integral_up.Sb == fermion_path_integral_dn.Sb "$(fermion_path_integral_up.Sb) ≠ $(fermion_path_integral_dn.Sb)"
 
-    initialize!(fermion_path_integral_up, hst_parameters)
-    initialize!(fermion_path_integral_dn, hst_parameters)
+    _initialize!(fermion_path_integral_up, hst_parameters)
+    _initialize!(fermion_path_integral_dn, hst_parameters)
 
     return nothing
 end
@@ -215,8 +215,11 @@ function _initialize!(
         fermion_path_integral.Sb += eval_Sgh(s_n) - 2*Δτ*α[n]*sum(eval_η, s_n)
     end
 
-    # modify on-site energy if asymmetric form for coupling is being used
-    # shift on-site energies if necessary
+    # If the particle-hole asymmetric form is used, shift the on-site energies by +V/2 on each site of the bond.
+    # The local Hubbard interaction is renormalized to Ũ = U - V on both sites by init_renormalized_hubbard_parameters,
+    # and for the asymmetric form the Hubbard interaction shifts the on-site energy by Ũ/2 = U/2 - V/2.
+    # The +V/2 here cancels the -V/2, so that together with the +V shift applied by initialize! for
+    # ExtendedHubbardParameters the total on-site energy shift is the correct U/2 + V.
     if !ph_sym_form
         # iterate over imaginary-time slices
         for l in axes(V,2)
@@ -592,7 +595,7 @@ function _reflection_update!(
 end
 
 # perform reflection update
-function reflection_update!(
+function _reflection_update!(
     # ARGUMENTS
     G::Matrix{H}, logdetG::R, sgndetG::H,
     hst_parameters::ExtHubDensityGaussHermiteHST{T,R};

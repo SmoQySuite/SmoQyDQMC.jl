@@ -31,7 +31,7 @@ is used instead.
 - `ph_sym_form::Bool`: Whether the particle-hole symmetric form of the extended Hubbard interaction is used.
 - `V_bond_ids::Vector{Int}`: Bond IDs specifying bond definition that separates a pair of orbitals with an extended Hubbard interaction between them.
 - `V_mean::Vector{T}`: Average extended Hubbard interaction strength ``V_{(\mathbf{j}+\mathbf{r},\nu),(\mathbf{j},\eta)}`` associated with bond definition.
-- `V_mean::Vector{T}`: Standard deviation of extended Hubbard interaction strength ``V_{(\mathbf{j}+\mathbf{r},\nu),(\mathbf{j},\eta)}`` associated with bond definition.
+- `V_std::Vector{T}`: Standard deviation of extended Hubbard interaction strength ``V_{(\mathbf{j}+\mathbf{r},\nu),(\mathbf{j},\eta)}`` associated with bond definition.
 """
 struct ExtendedHubbardModel{T<:AbstractFloat}
 
@@ -68,6 +68,17 @@ function ExtendedHubbardModel(;
     V_mean::Vector{T},
     V_std::Vector{T} = zero(V_mean)
 ) where {T<:AbstractFloat, D}
+
+    length(V_mean) == length(V_bond) || throw(ArgumentError("length(V_mean) = $(length(V_mean)) must equal length(V_bond) = $(length(V_bond))."))
+    length(V_std) == length(V_bond) || throw(ArgumentError("length(V_std) = $(length(V_std)) must equal length(V_bond) = $(length(V_bond))."))
+    for bond in V_bond
+        on_site = (bond.orbitals[1] == bond.orbitals[2]) && iszero(bond.displacement)
+        on_site && throw(ArgumentError("V_bond contains a bond connecting orbital $(bond.orbitals[1]) to itself, which is not an extended Hubbard interaction."))
+    end
+    # note that Bond defines == but not hash, so compare pairwise instead of using allunique
+    for b in eachindex(V_bond), b′ in 1:(b-1)
+        V_bond[b] == V_bond[b′] && throw(ArgumentError("V_bond contains duplicate bonds."))
+    end
 
     V_bond_ids = [add_bond!(model_geometry, bond) for bond in V_bond]
 
