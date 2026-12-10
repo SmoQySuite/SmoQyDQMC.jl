@@ -110,7 +110,7 @@ function run_simulation(
             displacement = [1, 0]
         )
 
-        # Add this bond definition to the model, by adding it the model_geometry.
+        # Add this bond definition to the model, by adding it to the model_geometry.
         bond_px_id = add_bond!(model_geometry, bond_px)
 
         # Define the nearest-neighbor bond in +y direction.
@@ -119,7 +119,7 @@ function run_simulation(
             displacement = [0, 1]
         )
 
-        # Add this bond definition to the model, by adding it the model_geometry.
+        # Add this bond definition to the model, by adding it to the model_geometry.
         bond_py_id = add_bond!(model_geometry, bond_py)
 
         # Define the nearest-neighbor bond in -x direction.
@@ -129,7 +129,7 @@ function run_simulation(
             displacement = [-1, 0]
         )
 
-        # Add this bond definition to the model, by adding it the model_geometry.
+        # Add this bond definition to the model, by adding it to the model_geometry.
         bond_nx_id = add_bond!(model_geometry, bond_nx)
 
         # Define the nearest-neighbor bond in -y direction.
@@ -139,7 +139,7 @@ function run_simulation(
             displacement = [0, -1]
         )
 
-        # Add this bond definition to the model, by adding it the model_geometry.
+        # Add this bond definition to the model, by adding it to the model_geometry.
         bond_ny_id = add_bond!(model_geometry, bond_ny)
 
         # Define the next-nearest-neighbor bond in +x+y direction.
@@ -148,7 +148,7 @@ function run_simulation(
             displacement = [1, 1]
         )
 
-        # Add this bond definition to the model, by adding it the model_geometry.
+        # Add this bond definition to the model, by adding it to the model_geometry.
         bond_pxpy_id = add_bond!(model_geometry, bond_pxpy)
 
         # Define the next-nearest-neighbor bond in +x-y direction.
@@ -157,7 +157,7 @@ function run_simulation(
             displacement = [1, -1]
         )
 
-        # Add this bond definition to the model, by adding it the model_geometry.
+        # Add this bond definition to the model, by adding it to the model_geometry.
         bond_pxny_id = add_bond!(model_geometry, bond_pxny)
 
         # Set nearest-neighbor hopping amplitude to unity,
@@ -171,7 +171,7 @@ function run_simulation(
             t_mean = [t, t, t′, t′], # defines corresponding mean hopping amplitude
             t_std = [0., 0., 0., 0.], # defines corresponding standard deviation in hopping amplitude
             ϵ_mean = [0.], # set mean on-site energy for each orbital in unit cell
-            ϵ_std = [0.], # set standard deviation of on-site energy or each orbital in unit cell
+            ϵ_std = [0.], # set standard deviation of on-site energy for each orbital in unit cell
             μ = μ # set chemical potential
         )
 
@@ -305,9 +305,19 @@ function run_simulation(
         n_measurements = checkpoint["n_measurements"]
     end
 
-    # Allocate FermionPathIntegral type for both the spin-up and spin-down electrons.
-    fermion_path_integral_up = FermionPathIntegral(tight_binding_parameters = tight_binding_parameters, β = β, Δτ = Δτ)
-    fermion_path_integral_dn = FermionPathIntegral(tight_binding_parameters = tight_binding_parameters, β = β, Δτ = Δτ)
+    # Allocate FermionPathIntegral type for spin-up electrons.
+    fermion_path_integral_up = FermionPathIntegral(
+        tight_binding_parameters = tight_binding_parameters, β = β, Δτ = Δτ,
+        forced_complex_potential = (U < 0),
+        forced_complex_kinetic = false
+    )
+
+    # Allocate FermionPathIntegral type for spin-down electrons.
+    fermion_path_integral_dn = FermionPathIntegral(
+        tight_binding_parameters = tight_binding_parameters, β = β, Δτ = Δτ,
+        forced_complex_potential = (U < 0),
+        forced_complex_kinetic = false
+    )
 
     # Initialize FermionPathIntegral type for both the spin-up and spin-down electrons to account for Hubbard interaction.
     initialize!(fermion_path_integral_up, fermion_path_integral_dn, hubbard_parameters)
@@ -333,7 +343,7 @@ function run_simulation(
     Gdn = zeros(eltype(Bdn[1]), size(Bdn[1]))
 
     # Initialize the spin-up and spin-down electron Green's function matrices, also
-    # calculating their respective determinants as the same time.
+    # calculating their respective determinants at the same time.
     logdetGup, sgndetGup = dqmcf.calculate_equaltime_greens!(Gup, fermion_greens_calculator_up)
     logdetGdn, sgndetGdn = dqmcf.calculate_equaltime_greens!(Gdn, fermion_greens_calculator_dn)
 
@@ -345,7 +355,7 @@ function run_simulation(
     Gdn_τ0 = similar(Gdn) # Gdn(τ,0)
     Gdn_0τ = similar(Gdn) # Gdn(0,τ)
 
-    # Initialize diagnostic parameters to asses numerical stability.
+    # Initialize diagnostic parameters to assess numerical stability.
     δG = zero(logdetGup)
     δθ = zero(logdetGup)
 
@@ -368,7 +378,7 @@ function run_simulation(
         # Record whether reflection update was accepted or not.
         metadata["reflection_acceptance_rate"] += accepted
 
-        # Perform sweep all imaginary-time slice and orbitals, attempting an update to every HS field.
+        # Perform a sweep through all imaginary-time slices and orbitals, attempting an update to every HS field.
         (acceptance_rate, logdetGup, sgndetGup, logdetGdn, sgndetGdn, δG, δθ) = local_updates!(
             Gup, logdetGup, sgndetGup, Gdn, logdetGdn, sgndetGdn,
             hst_parameters,
@@ -428,7 +438,7 @@ function run_simulation(
             # Record whether reflection update was accepted or not.
             metadata["reflection_acceptance_rate"] += accepted
 
-            # Perform sweep all imaginary-time slice and orbitals, attempting an update to every HS field.
+            # Perform a sweep through all imaginary-time slices and orbitals, attempting an update to every HS field.
             (acceptance_rate, logdetGup, sgndetGup, logdetGdn, sgndetGdn, δG, δθ) = local_updates!(
                 Gup, logdetGup, sgndetGup, Gdn, logdetGdn, sgndetGdn,
                 hst_parameters,
@@ -458,7 +468,7 @@ function run_simulation(
             coupling_parameters = (hubbard_parameters, hst_parameters)
         )
 
-        # Write the bin-averaged measurements to file if update ÷ bin_size == 0.
+        # Write the bin-averaged measurements to file once bin_size measurements have been accumulated.
         write_measurements!(
             measurement_container = measurement_container,
             simulation_info = simulation_info,
@@ -500,7 +510,7 @@ function run_simulation(
     # Write simulation summary TOML file.
     save_simulation_info(simulation_info, metadata)
 
-    # Process the simulation results, calculating final error bars for all measurements.
+    # Process the simulation results, calculating final error bars for all measurements,
     # writing final statistics to CSV files.
     process_measurements(
         comm;

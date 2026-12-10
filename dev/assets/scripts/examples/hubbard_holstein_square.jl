@@ -123,13 +123,13 @@ function run_simulation(
         # Define the nearest-neighbor bond in the -x-direction.
         bond_nx = lu.Bond(orbitals = (1,1), displacement = [-1,0])
 
-        # Add this bond in +x-direction to the model geometry.
+        # Add this bond in -x-direction to the model geometry.
         bond_nx_id = add_bond!(model_geometry, bond_nx)
 
         # Define the nearest-neighbor bond in the -y-direction.
         bond_ny = lu.Bond(orbitals = (1,1), displacement = [0,-1])
 
-        # Add this bond in +y-direction to the model geometry.
+        # Add this bond in -y-direction to the model geometry.
         bond_ny_id = add_bond!(model_geometry, bond_ny)
 
         # Define nearest-neighbor hopping amplitude, setting the energy scale for the system.
@@ -245,12 +245,12 @@ function run_simulation(
             correlation = "greens",
             time_displaced = true,
             pairs = [
-                # Measure green's functions for all pairs or orbitals.
+                # Measure Green's functions for all pairs of orbitals.
                 (1, 1),
             ]
         )
 
-        # Initialize the single-particle electron Green's function measurement.
+        # Initialize the phonon Green's function measurement.
         initialize_correlation_measurements!(
             measurement_container = measurement_container,
             model_geometry = model_geometry,
@@ -333,7 +333,7 @@ function run_simulation(
             checkpoint_freq = checkpoint_freq,
             start_timestamp = start_timestamp,
             runtime_limit = runtime_limit,
-            exit_code = 13,
+            error_code = 13,
             # Contents of checkpoint file below.
             n_therm, n_measurements,
             tight_binding_parameters, electron_phonon_parameters,
@@ -391,7 +391,7 @@ function run_simulation(
     Gdn = zeros(eltype(Bdn[1]), size(Bdn[1]))
 
     # Initialize the spin-up and spin-down electron Green's function matrices, also
-    # calculating their respective determinants as the same time.
+    # calculating their respective determinants at the same time.
     logdetGup, sgndetGup = dqmcf.calculate_equaltime_greens!(Gup, fermion_greens_calculator_up)
     logdetGdn, sgndetGdn = dqmcf.calculate_equaltime_greens!(Gdn, fermion_greens_calculator_dn)
 
@@ -403,11 +403,11 @@ function run_simulation(
     Gdn_τ0 = similar(Gdn) # Gdn(τ,0)
     Gdn_0τ = similar(Gdn) # Gdn(0,τ)
 
-    # Initialize diagnostic parameters to asses numerical stability.
+    # Initialize diagnostic parameters to assess numerical stability.
     δG = zero(logdetGup)
     δθ = zero(logdetGup)
 
-    # Initialize Hamiltonian/Hybrid monte carlo (HMC) updater.
+    # Initialize Hamiltonian/Hybrid Monte Carlo (HMC) updater.
     hmc_updater = EFAHMCUpdater(
         electron_phonon_parameters = electron_phonon_parameters,
         G = Gup, Nt = Nt, Δt = π/(2*Nt)
@@ -478,7 +478,7 @@ function run_simulation(
             checkpoint_freq = checkpoint_freq,
             start_timestamp = start_timestamp,
             runtime_limit = runtime_limit,
-            exit_code = 13,
+            error_code = 13,
             # Contents of checkpoint file below.
             n_therm = update + 1,
             n_measurements = 1,
@@ -567,7 +567,7 @@ function run_simulation(
             coupling_parameters = (hubbard_parameters, hst_parameters, electron_phonon_parameters)
         )
 
-        # Write the bin-averaged measurements to file if update ÷ bin_size == 0.
+        # Write the bin-averaged measurements to file once bin_size measurements have been accumulated.
         write_measurements!(
             measurement_container = measurement_container,
             simulation_info = simulation_info,
@@ -585,7 +585,7 @@ function run_simulation(
             checkpoint_freq = checkpoint_freq,
             start_timestamp = start_timestamp,
             runtime_limit = runtime_limit,
-            exit_code = 13,
+            error_code = 13,
             # Contents of checkpoint file below.
             n_therm = N_therm + 1,
             n_measurements = measurement + 1,
@@ -609,7 +609,7 @@ function run_simulation(
     # Write simulation metadata to simulation_info.toml file.
     save_simulation_info(simulation_info, metadata)
 
-    # Process the simulation results, calculating final error bars for all measurements.
+    # Process the simulation results, calculating final error bars for all measurements,
     # writing final statistics to CSV files.
     process_measurements(
         comm;
@@ -623,6 +623,7 @@ function run_simulation(
 
     # Calculate CDW correlation ratio.
     Rcdw, ΔRcdw = compute_correlation_ratio(
+        comm;
         datafolder = simulation_info.datafolder,
         correlation = "density",
         type = "equal-time",
@@ -641,6 +642,7 @@ function run_simulation(
 
     # Calculate AFM correlation ratio.
     Rafm, ΔRafm = compute_correlation_ratio(
+        comm;
         datafolder = simulation_info.datafolder,
         correlation = "spin_z",
         type = "equal-time",

@@ -121,13 +121,13 @@ function run_simulation(
         # Define the nearest-neighbor bond in the -x-direction.
         bond_nx = lu.Bond(orbitals = (1,1), displacement = [-1,0])
 
-        # Add this bond in +x-direction to the model geometry.
+        # Add this bond in -x-direction to the model geometry.
         bond_nx_id = add_bond!(model_geometry, bond_nx)
 
         # Define the nearest-neighbor bond in the -y-direction.
         bond_ny = lu.Bond(orbitals = (1,1), displacement = [0,-1])
 
-        # Add this bond in +y-direction to the model geometry.
+        # Add this bond in -y-direction to the model geometry.
         bond_ny_id = add_bond!(model_geometry, bond_ny)
 
         # Define nearest-neighbor hopping amplitude, setting the energy scale for the system.
@@ -148,25 +148,25 @@ function run_simulation(
             tight_binding_model = tight_binding_model
         )
 
-        # Define a dispersionless phonon mode to represent vibrations in the x-direction.
+        # Define a dispersionless phonon mode to live on each bond in the x-direction.
         phonon_x = PhononMode(
-            basis_vec = [0.0,0.0],
+            basis_vec = [0.5,0.0],
             Ω_mean = Ω
         )
 
-        # Add x-direction optical ssh phonon to electron-phonon model.
+        # Add x-direction bond ssh phonon to electron-phonon model.
         phonon_x_id = add_phonon_mode!(
             electron_phonon_model = electron_phonon_model,
             phonon_mode = phonon_x
         )
 
-        # Define a dispersionless phonon mode to represent vibrations in the y-direction.
+        # Define a dispersionless phonon mode to live on each bond in the y-direction.
         phonon_y = PhononMode(
-            basis_vec = [0.0,0.0],
+            basis_vec = [0.0,0.5],
             Ω_mean = Ω
         )
 
-        # Add y-direction optical ssh phonon to electron-phonon model.
+        # Add y-direction bond ssh phonon to electron-phonon model.
         phonon_y_id = add_phonon_mode!(
             electron_phonon_model = electron_phonon_model,
             phonon_mode = phonon_y
@@ -185,7 +185,7 @@ function run_simulation(
             phonon_mode = fphonon
         )
 
-        # Defines ssh e-ph coupling such that total effective hopping is t_eff = t-α⋅X .
+        # Defines ssh e-ph coupling such that total effective hopping is t_eff = t-α⋅X.
         bssh_coupling_x = SSHCoupling(
             model_geometry = model_geometry,
             tight_binding_model = tight_binding_model,
@@ -201,7 +201,7 @@ function run_simulation(
             tight_binding_model = tight_binding_model
         )
 
-        # Defines ssh e-ph coupling such that total effective hopping is t_eff = t-α⋅Y .
+        # Defines ssh e-ph coupling such that total effective hopping is t_eff = t-α⋅Y.
         bssh_coupling_y = SSHCoupling(
             model_geometry = model_geometry,
             tight_binding_model = tight_binding_model,
@@ -258,12 +258,12 @@ function run_simulation(
             correlation = "greens",
             time_displaced = true,
             pairs = [
-                # Measure green's functions for all pairs or orbitals.
+                # Measure Green's functions for all pairs of orbitals.
                 (1, 1),
             ]
         )
 
-        # Initialize the single-particle electron Green's function measurement.
+        # Initialize the phonon Green's function measurement.
         initialize_correlation_measurements!(
             measurement_container = measurement_container,
             model_geometry = model_geometry,
@@ -361,7 +361,7 @@ function run_simulation(
             checkpoint_freq = checkpoint_freq,
             start_timestamp = start_timestamp,
             runtime_limit = runtime_limit,
-            exit_code = 13,
+            error_code = 13,
             # Contents of checkpoint file below.
             n_therm, n_measurements,
             tight_binding_parameters, electron_phonon_parameters,
@@ -403,7 +403,7 @@ function run_simulation(
     # Allocate equal-time electron Green's function matrix.
     G = zeros(eltype(B[1]), size(B[1]))
 
-    # Initialize electron Green's function matrix, also calculating the matrix determinant as the same time.
+    # Initialize electron Green's function matrix, also calculating the matrix determinant at the same time.
     logdetG, sgndetG = dqmcf.calculate_equaltime_greens!(G, fermion_greens_calculator)
 
     # Allocate matrices for various time-displaced Green's function matrices.
@@ -411,11 +411,11 @@ function run_simulation(
     G_τ0 = similar(G) # G(τ,0)
     G_0τ = similar(G) # G(0,τ)
 
-    # Initialize diagnostic parameters to asses numerical stability.
+    # Initialize diagnostic parameters to assess numerical stability.
     δG = zero(logdetG)
     δθ = zero(logdetG)
 
-    # Initialize Hamiltonian/Hybrid monte carlo (HMC) updater.
+    # Initialize Hamiltonian/Hybrid Monte Carlo (HMC) updater.
     hmc_updater = EFAHMCUpdater(
         electron_phonon_parameters = electron_phonon_parameters,
         G = G, Nt = Nt, Δt = π/(2*Nt)
@@ -445,7 +445,7 @@ function run_simulation(
             B = B, rng = rng
         )
 
-        # Record whether the reflection update was accepted or rejected.
+        # Record whether the swap update was accepted or rejected.
         metadata["swap_acceptance_rate"] += accepted
 
         # Perform an HMC update.
@@ -468,7 +468,7 @@ function run_simulation(
             checkpoint_freq = checkpoint_freq,
             start_timestamp = start_timestamp,
             runtime_limit = runtime_limit,
-            exit_code = 13,
+            error_code = 13,
             # Contents of checkpoint file below.
             n_therm  = update + 1,
             n_measurements = 1,
@@ -508,7 +508,7 @@ function run_simulation(
             B = B, rng = rng
         )
 
-        # Record whether the reflection update was accepted or rejected.
+        # Record whether the swap update was accepted or rejected.
         metadata["swap_acceptance_rate"] += accepted
 
         # Perform an HMC update.
@@ -552,7 +552,7 @@ function run_simulation(
             checkpoint_freq = checkpoint_freq,
             start_timestamp = start_timestamp,
             runtime_limit = runtime_limit,
-            exit_code = 13,
+            error_code = 13,
             # Contents of checkpoint file below.
             n_therm  = N_therm + 1,
             n_measurements = measurement + 1,
@@ -575,7 +575,7 @@ function run_simulation(
     # Write simulation metadata to simulation_info.toml file.
     save_simulation_info(simulation_info, metadata)
 
-    # Process the simulation results, calculating final error bars for all measurements.
+    # Process the simulation results, calculating final error bars for all measurements,
     # writing final statistics to CSV files.
     process_measurements(
         comm,
