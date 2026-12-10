@@ -85,11 +85,11 @@ end
 
 
 @doc raw"""
-add_bond!(model_geometry::ModelGeometry{D,T}, bond::Bond{D}) where {D, T}   
+    add_bond!(model_geometry::ModelGeometry{D,T}, bond::Bond{D}) where {D, T}
 
 Add `bond` definition to `model_geometry`, returning the bond ID i.e. the index to `bond`
 in the vector `model_geometry.bonds`.
-This method first checks that `bond` is not already defined. If it is this method simply
+This method first checks that `bond` is not already defined. If it is, this method simply
 returns the corresponding bond ID. If `bond` is not already defined, then it is appended
 to the vector `model_geometry.bonds`.
 """
@@ -115,8 +115,8 @@ end
 @doc raw"""
     get_bond_id(model_geometry::ModelGeometry{D,T}, bond::Bond{D}) where {D, T}
 
-Return the bond ID associated with the bond defintion `bond`, returning `bond_id=0`
-if the it is not a recorded bond.
+Return the bond ID associated with the bond definition `bond`, returning `bond_id=0`
+if it is not a recorded bond.
 """
 function get_bond_id(model_geometry::ModelGeometry{D,T}, bond::Bond{D}) where {D, T}
 

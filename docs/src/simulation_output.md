@@ -14,9 +14,9 @@ HDF5 files:
 
 - `[datafolder]`: 
   - `model_summary.toml`: A TOML file that describes the Hamiltonian that was simulated, and defines the various types of IDs that measurements are reported in terms of.
-  - `simulation_info_pID*_sID*.toml`: A TOML file reporting basic information about the simulation, including the version of Julia and [SmoQyDQMC.jl](https://github.com/SmoQySuite/SmoQyDQMC.jl) that was used to run the simulation. An `[metadata]` table contains the contents of a user defined dictionary as well. One such file is generated for each `pID` MPI rank if multiple simulations are being performed in parallel using MPI.
+  - `simulation_info_pID*_sID*.toml`: A TOML file reporting basic information about the simulation, including the version of Julia and [SmoQyDQMC.jl](https://github.com/SmoQySuite/SmoQyDQMC.jl) that was used to run the simulation. A `[metadata]` table contains the contents of a user defined dictionary as well. One such file is generated for each `pID` MPI rank if multiple simulations are being performed in parallel using MPI.
   - `stats.h5`: HDF5 file containing computed measurement statistics.
-  - `[bins]`: Directory containing binned measurent data stored in HDF5 files.
+  - `[bins]`: Directory containing binned measurement data stored in HDF5 files.
     - `bins_pID-0.h5`: HDF5 file containing the binned measurement data associated with `pID = 0`.
     - `bins_pID-1.h5`: HDF5 file containing the binned measurement data associated with `pID = 1`.
     - `[...]`
@@ -29,8 +29,8 @@ HDF5 files:
     - `[...]`
   - `[time-displaced]`: Top-level directory containing all time-displaced correlation function measurement results.
     - `[greens]`
-      - `greens_momentum_equal-time_stats.csv`
-      - `greens_position_equal-time_stats.csv`
+      - `greens_momentum_time-displaced_stats.csv`
+      - `greens_position_time-displaced_stats.csv`
     - `[...]`
   - `[integrated]`: Top-level directory containing all integrated correlation function measurement results.
     - `[density]`
@@ -40,16 +40,16 @@ HDF5 files:
 
 ## Model Summary
 
-The function [`model_summary`](@ref) is used to a TOML file named `model_summary.toml` that fully describes
+The function [`model_summary`](@ref) is used to write a TOML file named `model_summary.toml` that fully describes
 and parametrizes the Hamiltonian simulated in a DQMC simulation using [`SmoQyDQMC.jl`](https://github.com/SmoQySuite/SmoQyDQMC.jl).
 Significantly, this method also defines the types of IDs
 (`ORBITAL_ID`, `BOND_ID`, `HOPPING_ID`, `PHONON_ID`, `HOLSTEIN_ID`, `SSH_ID`, `DISPERSION_ID`) that
-the various measurements are reported in terms of. The type of ID used to report correlation and local measurements are recorded in
+the various measurements are reported in terms of. The types of ID used to report correlation and local measurements are recorded in
 the exported dictionaries [`CORRELATION_FUNCTIONS`](@ref) and [`LOCAL_MEASUREMENTS`](@ref).
 
 ## Uncertainty Reporting Conventions
 
-The average value ``\bar{C}`` for any measured expectation value ``\langle C \rangle`` is reported as a complex number in all  `*_stats.csv` files,
+The average value ``\bar{C}`` for any measured expectation value ``\langle C \rangle`` is reported as a complex number in all `*_stats.csv` files,
 even if it is known formally to be a strictly real quantity.
 On the other hand, the error, or standard deviation, associated with each measurement is reported as a strictly positive real number such that
 the error associated with the complex expectation value ``\langle C \rangle`` is given by ``\Delta C = \sqrt{\Delta C_{\rm Re}^2 + \Delta C_{\rm Im}^2}``.
@@ -57,13 +57,13 @@ the error associated with the complex expectation value ``\langle C \rangle`` is
 ## Global Measurements
 
 At the end of a simulation once the measurements are processed using the [`process_measurements`](@ref)
-method, a file `global_stats.csv` file is created that contains the final estimates and errors for all "global" measurements.
-The corresponding binned global data is stored as binary JLD2 files in the directory `global` inside the simulation directory.
+method, a `global_stats.csv` file is created that contains the final estimates and errors for all "global" measurements.
+The corresponding binned global data is stored in the HDF5 files in the `bins` directory inside the simulation directory.
 We define each global measurement below.
 
 - `sgn`: The average sign ``\mathcal{S} = \langle {\rm sign}( \det G_\uparrow \cdot \det G_\downarrow ) \rangle``.
 - `sgndetGup`: The average spin-up sign ``\mathcal{S}_\uparrow = \langle {\rm sign}(\det G_\uparrow) \rangle``.
-- `sgndetGdn`: The average spin-up sign ``\mathcal{S}_\downarrow = \langle {\rm sign}(\det G_\downarrow) \rangle``.
+- `sgndetGdn`: The average spin-down sign ``\mathcal{S}_\downarrow = \langle {\rm sign}(\det G_\downarrow) \rangle``.
 - `density`: Average global total charge density ``\langle n \rangle = \langle n_\uparrow \rangle + \langle n_\downarrow \rangle``.
 - `density_up`: Average global spin-up charge density ``\langle n_\uparrow \rangle``.
 - `density_dn`: Average global spin-down charge density ``\langle n_\downarrow \rangle``.
@@ -72,11 +72,11 @@ We define each global measurement below.
 - `chemical_potential`: The measured chemical potential ``\mu``.
 - `compressibility`: The measured compressibility ``\kappa = \frac{d \langle n \rangle}{d \mu} = \frac{\beta}{\mathcal{N}}\left( \langle N^2 \rangle - \langle N \rangle^2 \right)``.
 
-## Local Measurement
+## Local Measurements
 
 At the end of a simulation once the measurements are processed using the [`process_measurements`](@ref)
-method, a file `local_stats.csv` file is created that contains the final estimates and errors for all "local" measurements.
-The corresponding binned local data is stored as binary JLD2 files in the directory `local` inside the simulation directory.
+method, a `local_stats.csv` file is created that contains the final estimates and errors for all "local" measurements.
+The corresponding binned local data is stored in the HDF5 files in the `bins` directory inside the simulation directory.
 All "local" measurements are reported in terms of an ID type, defined in the `model_summary.toml` file generated by
 the [`model_summary`](@ref) function. The definition for each local measurement that may be reported,
 including the type of ID it is reported in terms of, is defined below.
@@ -84,7 +84,7 @@ including the type of ID it is reported in terms of, is defined below.
 - `density`: (`ORBITAL_ID`) The charge density ``\langle n_{\nu} \rangle = \langle n_{\uparrow,\nu} \rangle + \langle n_{\downarrow,\nu} \rangle`` for orbital ``\nu`` in the unit cell.
 - `density_up`: (`ORBITAL_ID`) The spin-up charge density ``\langle n_{\uparrow,\nu} \rangle`` for orbital ``\nu`` in the unit cell.
 - `density_dn`: (`ORBITAL_ID`) The spin-down charge density ``\langle n_{\downarrow,\nu} \rangle`` for orbital ``\nu`` in the unit cell.
-- `double_occ`: (`ORBITAL_ID`) The double-occupance ``\langle n_{\uparrow,\nu} n_{\downarrow,\nu} \rangle`` for orbital ``\nu`` in the unit cell.
+- `double_occ`: (`ORBITAL_ID`) The double occupancy ``\langle n_{\uparrow,\nu} n_{\downarrow,\nu} \rangle`` for orbital ``\nu`` in the unit cell.
 
 ### Local Tight-Binding Measurements
 
@@ -92,11 +92,11 @@ including the type of ID it is reported in terms of, is defined below.
 - `onsite_energy_up`: (`ORBITAL_ID`) The spin-up on-site energy ``(\epsilon_{\uparrow,\nu} - \mu) \langle n_{\uparrow,\nu} \rangle`` for orbital ``\nu`` in the unit cell.
 - `onsite_energy_dn`: (`ORBITAL_ID`) The spin-down on-site energy ``(\epsilon_{\downarrow,\nu} - \mu) \langle n_{\downarrow,\nu} \rangle`` for orbital ``\nu`` in the unit cell.
 - `bare_hopping_energy`: (`HOPPING_ID`) The bare hopping energy ``-\sum_{\sigma} \langle t_{\sigma,(\mathbf{i}+\mathbf{r},\nu),(\mathbf{i},\gamma)} c^\dagger_{\sigma,\mathbf{i}+\mathbf{r},\nu} c^{\phantom\dagger}_{\sigma,\mathbf{i},\gamma} + {\rm h.c.} \rangle`` for a hopping connecting orbitals ``\gamma`` and ``\nu`` displaced ``\mathbf{r}`` unit cells, where ``t_{(\mathbf{i}+\mathbf{r},\nu),(\mathbf{i},\gamma)}`` is the bare hopping amplitude.
-- `bare_hopping_energy_up`: (`HOPPING_ID`) The bare spin-up hopping energy ``-\langle t_{\uparrow,(\mathbf{i}+\mathbf{r},\nu),(\mathbf{i},\gamma)} c^\dagger_{\uparrow,\mathbf{i}+\mathbf{r},\nu} c^{\phantom\dagger}_{\uparrow,\mathbf{i},\gamma} + {\rm h.c.} \rangle`` for a hopping connecting orbitals ``\gamma`` and ``\nu`` displaced ``\mathbf{r}`` unit cells, where ``t_{\sigma,(\mathbf{i}+\mathbf{r},\nu),(\mathbf{i},\gamma)}`` is the bare hopping amplitude.
-- `bare_hopping_energy_dn`: (`HOPPING_ID`) The bare spin-up hopping energy ``-\langle t_{\downarrow,(\mathbf{i}+\mathbf{r},\nu),(\mathbf{i},\gamma)} c^\dagger_{\downarrow,\mathbf{i}+\mathbf{r},\nu} c^{\phantom\dagger}_{\downarrow,\mathbf{i},\gamma} + {\rm h.c.} \rangle`` for a hopping connecting orbitals ``\gamma`` and ``\nu`` displaced ``\mathbf{r}`` unit cells, where ``t_{\downarrow,(\mathbf{i}+\mathbf{r},\nu),(\mathbf{i},\gamma)}`` is the bare hopping amplitude.
+- `bare_hopping_energy_up`: (`HOPPING_ID`) The bare spin-up hopping energy ``-\langle t_{\uparrow,(\mathbf{i}+\mathbf{r},\nu),(\mathbf{i},\gamma)} c^\dagger_{\uparrow,\mathbf{i}+\mathbf{r},\nu} c^{\phantom\dagger}_{\uparrow,\mathbf{i},\gamma} + {\rm h.c.} \rangle`` for a hopping connecting orbitals ``\gamma`` and ``\nu`` displaced ``\mathbf{r}`` unit cells, where ``t_{\uparrow,(\mathbf{i}+\mathbf{r},\nu),(\mathbf{i},\gamma)}`` is the bare hopping amplitude.
+- `bare_hopping_energy_dn`: (`HOPPING_ID`) The bare spin-down hopping energy ``-\langle t_{\downarrow,(\mathbf{i}+\mathbf{r},\nu),(\mathbf{i},\gamma)} c^\dagger_{\downarrow,\mathbf{i}+\mathbf{r},\nu} c^{\phantom\dagger}_{\downarrow,\mathbf{i},\gamma} + {\rm h.c.} \rangle`` for a hopping connecting orbitals ``\gamma`` and ``\nu`` displaced ``\mathbf{r}`` unit cells, where ``t_{\downarrow,(\mathbf{i}+\mathbf{r},\nu),(\mathbf{i},\gamma)}`` is the bare hopping amplitude.
 - `hopping_energy`: (`HOPPING_ID`) The total hopping energy ``-\sum_{\sigma} \langle t_{l,\sigma,(\mathbf{i}+\mathbf{r},\nu),(\mathbf{i},\gamma)} c^\dagger_{\sigma,\mathbf{i}+\mathbf{r},\nu} c^{\phantom\dagger}_{\sigma,\mathbf{i},\gamma} + {\rm h.c.} \rangle`` for a hopping connecting orbitals ``\gamma`` and ``\nu`` displaced ``\mathbf{r}`` unit cells, where ``t_{l,(\mathbf{i}+\mathbf{r},\nu),(\mathbf{i},\gamma)}`` is the modulated hopping amplitude.
-- `hopping_energy_up`: (`HOPPING_ID`) The spin-up hopping energy ``-\langle t_{l,\uparrow,(\mathbf{i}+\mathbf{r},\nu),(\mathbf{i},\gamma)} c^\dagger_{\uparrow,\mathbf{i}+\mathbf{r},\nu} c^{\phantom\dagger}_{\uparrow,\mathbf{i},\gamma} + {\rm h.c.} \rangle`` for a hopping connecting orbitals ``\gamma`` and ``\nu`` displaced ``\mathbf{r}`` unit cells, where ``t_{l,\sigma,(\mathbf{i}+\mathbf{r},\nu),(\mathbf{i},\gamma)}`` is the modulated hopping amplitude.
-- `hopping_energy_dn`: (`HOPPING_ID`) The spin-up hopping energy ``-\langle t_{l,\downarrow,(\mathbf{i}+\mathbf{r},\nu),(\mathbf{i},\gamma)} c^\dagger_{\downarrow,\mathbf{i}+\mathbf{r},\nu} c^{\phantom\dagger}_{\downarrow,\mathbf{i},\gamma} + {\rm h.c.} \rangle`` for a hopping connecting orbitals ``\gamma`` and ``\nu`` displaced ``\mathbf{r}`` unit cells, where ``t_{l,\downarrow,(\mathbf{i}+\mathbf{r},\nu),(\mathbf{i},\gamma)}`` is the modulated hopping amplitude.
+- `hopping_energy_up`: (`HOPPING_ID`) The spin-up hopping energy ``-\langle t_{l,\uparrow,(\mathbf{i}+\mathbf{r},\nu),(\mathbf{i},\gamma)} c^\dagger_{\uparrow,\mathbf{i}+\mathbf{r},\nu} c^{\phantom\dagger}_{\uparrow,\mathbf{i},\gamma} + {\rm h.c.} \rangle`` for a hopping connecting orbitals ``\gamma`` and ``\nu`` displaced ``\mathbf{r}`` unit cells, where ``t_{l,\uparrow,(\mathbf{i}+\mathbf{r},\nu),(\mathbf{i},\gamma)}`` is the modulated hopping amplitude.
+- `hopping_energy_dn`: (`HOPPING_ID`) The spin-down hopping energy ``-\langle t_{l,\downarrow,(\mathbf{i}+\mathbf{r},\nu),(\mathbf{i},\gamma)} c^\dagger_{\downarrow,\mathbf{i}+\mathbf{r},\nu} c^{\phantom\dagger}_{\downarrow,\mathbf{i},\gamma} + {\rm h.c.} \rangle`` for a hopping connecting orbitals ``\gamma`` and ``\nu`` displaced ``\mathbf{r}`` unit cells, where ``t_{l,\downarrow,(\mathbf{i}+\mathbf{r},\nu),(\mathbf{i},\gamma)}`` is the modulated hopping amplitude.
 - `hopping_amplitude`: (`HOPPING_ID`) The average hopping amplitude ``\frac{1}{2 N} \sum_{\sigma,\mathbf{i}} \langle t_{\sigma,(\mathbf{i}+\mathbf{r},\nu),(\mathbf{i},\gamma)}\rangle``.
 - `hopping_amplitude_up`: (`HOPPING_ID`) The average spin-up hopping amplitude ``\frac{1}{N} \sum_{\mathbf{i}} \langle t_{\uparrow,(\mathbf{i}+\mathbf{r},\nu),(\mathbf{i},\gamma)}\rangle``.
 - `hopping_amplitude_dn`: (`HOPPING_ID`) The average spin-down hopping amplitude ``\frac{1}{N} \sum_{\mathbf{i}} \langle t_{\downarrow,(\mathbf{i}+\mathbf{r},\nu),(\mathbf{i},\gamma)}\rangle``.
@@ -110,29 +110,29 @@ including the type of ID it is reported in terms of, is defined below.
 
 ### Local Phonon Measurements
 
-- `phonon_kin_energy`: (`PHONON_ID`) The phonon kinetic energy ``\frac{1}{2 M_{n_{\nu}}} \langle P_{n_{\nu}}^2 \rangle`` for phonon mode ``n_{\nu}`` in unit cell.
-- `phonon_pot_energy`: (`PHONON_ID`) The phonon potential energy ``\frac{1}{2}M_{n_{\nu}}\Omega_{0,n_{\nu}}^2\langle X_{n_{\nu}}^2 \rangle + \frac{1}{24}M_{n_{\nu}}\Omega_{a,n_{\nu}}^2\langle X_{n_{\nu}}^4 \rangle`` for phonon mode ``n_{\nu}`` in unit cell.
-- `X`: (`PHONON_ID`): The expecation values ``\langle X_{n_\nu} \rangle`` for phonon mode ``n_{\nu}`` in unit cell.
-- `X2`: (`PHONON_ID`): The expecation values ``\langle X_{n_\nu}^2 \rangle`` for phonon mode ``n_{\nu}`` in unit cell.
-- `X3`: (`PHONON_ID`): The expecation values ``\langle X_{n_\nu}^3 \rangle`` for phonon mode ``n_{\nu}`` in unit cell.
-- `X4`: (`PHONON_ID`): The expecation values ``\langle X_{n_\nu}^4 \rangle`` for phonon mode ``n_{\nu}`` in unit cell.
-- `dispersion_energy`: (`DISPERSION_ID`) The dispersion energy ``\langle \mathcal{U}_{{\rm disp.}, (\mathbf{r}, n_\nu, n_\gamma)} \rangle`` between the two phonon models ``n_\nu`` and ``n_\gamma`` displaced ``\mathbf{r}`` unit cells from eachother.
+- `phonon_kin_energy`: (`PHONON_ID`) The phonon kinetic energy ``\frac{1}{2 M_{n_{\nu}}} \langle P_{n_{\nu}}^2 \rangle`` for phonon mode ``n_{\nu}`` in the unit cell.
+- `phonon_pot_energy`: (`PHONON_ID`) The phonon potential energy ``\frac{1}{2}M_{n_{\nu}}\Omega_{0,n_{\nu}}^2\langle X_{n_{\nu}}^2 \rangle + \frac{1}{24}M_{n_{\nu}}\Omega_{a,n_{\nu}}^2\langle X_{n_{\nu}}^4 \rangle`` for phonon mode ``n_{\nu}`` in the unit cell.
+- `X`: (`PHONON_ID`) The expectation value ``\langle X_{n_\nu} \rangle`` for phonon mode ``n_{\nu}`` in the unit cell.
+- `X2`: (`PHONON_ID`) The expectation value ``\langle X_{n_\nu}^2 \rangle`` for phonon mode ``n_{\nu}`` in the unit cell.
+- `X3`: (`PHONON_ID`) The expectation value ``\langle X_{n_\nu}^3 \rangle`` for phonon mode ``n_{\nu}`` in the unit cell.
+- `X4`: (`PHONON_ID`) The expectation value ``\langle X_{n_\nu}^4 \rangle`` for phonon mode ``n_{\nu}`` in the unit cell.
+- `dispersion_energy`: (`DISPERSION_ID`) The dispersion energy ``\langle \mathcal{U}_{{\rm disp.}, (\mathbf{r}, n_\nu, n_\gamma)} \rangle`` between the two phonon modes ``n_\nu`` and ``n_\gamma`` displaced ``\mathbf{r}`` unit cells from each other.
 
 ### Local Electron-Phonon Interaction Measurements
 
 - `holstein_energy`: (`HOLSTEIN_ID`) The total Holstein interaction energy ``\langle \hat{\mathcal{V}}_{{\rm hol}, n_{\mathbf{i},\nu}, (\mathbf{i}+\mathbf{r},\gamma)} \rangle`` between a phonon mode ``n_{\mathbf{i},\nu}`` and total charge density on orbital ``\gamma`` displaced ``\mathbf{r}`` unit cells away.
 - `holstein_energy_up`: (`HOLSTEIN_ID`) The spin-up Holstein interaction energy ``\langle \hat{\mathcal{V}}_{{\rm hol}, \uparrow, n_{\mathbf{i},\nu}, (\mathbf{i}+\mathbf{r},\gamma)} \rangle`` between a phonon mode ``n_{\mathbf{i},\nu}`` and the spin-``\uparrow`` density on orbital ``\gamma`` displaced ``\mathbf{r}`` unit cells away.
-- `holstein_energy_dn`: (`HOLSTEIN_ID`) The spin-down Holstein interaction energy ``\langle \hat{\mathcal{V}}_{{\rm hol}, \downarrow, n_{\mathbf{i},\nu}, (\mathbf{i}+\mathbf{r},\gamma)} \rangle`` between a phonon mode ``n_{\mathbf{i},\nu}`` and the spin-``\downarrow`` on orbital ``\gamma`` displaced ``\mathbf{r}`` unit cells away.
-- `ssh_energy`: (`SSH_ID`) The total SSH interaction enery ``\langle \mathcal{K}_{{\rm ssh},(n_{\mathbf{i},\nu},n_{\mathbf{i}+\mathbf{r},\gamma})}\rangle`` between phonon modes ``n_\nu`` and ``n_\gamma`` displaced ``\mathbf{r}`` unit cells from eachother.
-- `ssh_energy_up`: (`SSH_ID`) The spin-up SSH interaction enery ``\langle \mathcal{K}_{{\rm ssh},\uparrow,(n_{\mathbf{i},\nu},n_{\mathbf{i}+\mathbf{r},\gamma})}\rangle`` between phonon modes ``n_\nu`` and ``n_\gamma`` displaced ``\mathbf{r}`` unit cells from eachother.
-- `ssh_energy_dn`: (`SSH_ID`) The spin-down SSH interaction enery ``\langle \mathcal{K}_{{\rm ssh},\downarrow,(n_{\mathbf{i},\nu},n_{\mathbf{i}+\mathbf{r},\gamma})}\rangle`` between phonon modes ``n_\nu`` and ``n_\gamma`` displaced ``\mathbf{r}`` unit cells from eachother.
+- `holstein_energy_dn`: (`HOLSTEIN_ID`) The spin-down Holstein interaction energy ``\langle \hat{\mathcal{V}}_{{\rm hol}, \downarrow, n_{\mathbf{i},\nu}, (\mathbf{i}+\mathbf{r},\gamma)} \rangle`` between a phonon mode ``n_{\mathbf{i},\nu}`` and the spin-``\downarrow`` density on orbital ``\gamma`` displaced ``\mathbf{r}`` unit cells away.
+- `ssh_energy`: (`SSH_ID`) The total SSH interaction energy ``\langle \mathcal{K}_{{\rm ssh},(n_{\mathbf{i},\nu},n_{\mathbf{i}+\mathbf{r},\gamma})}\rangle`` between phonon modes ``n_\nu`` and ``n_\gamma`` displaced ``\mathbf{r}`` unit cells from each other.
+- `ssh_energy_up`: (`SSH_ID`) The spin-up SSH interaction energy ``\langle \mathcal{K}_{{\rm ssh},\uparrow,(n_{\mathbf{i},\nu},n_{\mathbf{i}+\mathbf{r},\gamma})}\rangle`` between phonon modes ``n_\nu`` and ``n_\gamma`` displaced ``\mathbf{r}`` unit cells from each other.
+- `ssh_energy_dn`: (`SSH_ID`) The spin-down SSH interaction energy ``\langle \mathcal{K}_{{\rm ssh},\downarrow,(n_{\mathbf{i},\nu},n_{\mathbf{i}+\mathbf{r},\gamma})}\rangle`` between phonon modes ``n_\nu`` and ``n_\gamma`` displaced ``\mathbf{r}`` unit cells from each other.
 
 ## Correlation Function Measurements
 
-Three types of correlation functions are reported by [SmoQyDQMC.jl](https://github.com/SmoQySuite/SmoQyDQMC.jl) package.
+Three types of correlation functions are reported by the [SmoQyDQMC.jl](https://github.com/SmoQySuite/SmoQyDQMC.jl) package.
 Let ``\hat{O}_{\mathbf{i},\nu}`` represent some operator associated with unit cell ``\mathbf{i}`` and ID index ``\nu``.
 For instance, in the case of a density-density correlation, ``\nu`` corresponds to an `ORBITAL_ID` index.
-The first type of correlation that may be reported are `equal-time` correlation function of the form
+The first type of correlation that may be reported is the `equal-time` correlation function of the form
 ```math
 C_{\nu,\gamma}(\mathbf{r}) = \frac{1}{N} \sum_{\mathbf{i}} \langle O^{\dagger}_{\mathbf{i}+\mathbf{r},\nu} O^{\phantom\dagger}_{\mathbf{i},\gamma} \rangle
 ```
@@ -141,9 +141,9 @@ unit cells. The corresponding `equal-time` correlation function in `momentum` sp
 ```math
 C_{\nu,\gamma}(\mathbf{q}) = \sum_\mathbf{r} e^{-{\rm i}\mathbf{q}\cdot(\mathbf{r}+\mathbf{r}_\nu-\mathbf{r}_\gamma)} C_{\nu,\gamma}(\mathbf{r}),
 ```
-where ``\mathbf{r}_\nu`` and ``\mathbf{r}_\gamma`` are static displacement vector associated with the operators ``\hat{O}_{\mathbf{i},\nu}`` and ``\hat{O}_{\mathbf{i},\gamma}``. For instance, in the case of the density-density correlation, ``\mathbf{r}_\nu`` is the location of the orbital ``\nu`` in the unit cell.
+where ``\mathbf{r}_\nu`` and ``\mathbf{r}_\gamma`` are static displacement vectors associated with the operators ``\hat{O}_{\mathbf{i},\nu}`` and ``\hat{O}_{\mathbf{i},\gamma}``. For instance, in the case of the density-density correlation, ``\mathbf{r}_\nu`` is the location of the orbital ``\nu`` in the unit cell.
 
-The second type of correlation function is the `time-displaced` correlation function in `position` space is given by
+The second type of correlation function is the `time-displaced` correlation function, which in `position` space is given by
 ```math
 C_{\nu,\gamma}(\mathbf{r},\tau) = \frac{1}{N} \sum_{\mathbf{i}} \langle O^{\dagger}_{\mathbf{i}+\mathbf{r},\nu}(\tau) O^{\phantom\dagger}_{\mathbf{i},\gamma}(0) \rangle,
 ```
@@ -151,7 +151,7 @@ and in `momentum` space by
 ```math
 C_{\nu,\gamma}(\mathbf{q},\tau) = \sum_\mathbf{r} e^{-{\rm i}\mathbf{q}\cdot(\mathbf{r}+\mathbf{r}_\nu-\mathbf{r}_\gamma)} C_{\nu,\gamma}(\mathbf{r},\tau).
 ```
-The last type is the `integrated` correlation functions in `position` space, given by
+The last type is the `integrated` correlation function in `position` space, given by
 ```math
 \chi_{\nu,\gamma}(\mathbf{r}) = \int_0^\beta d\tau \ C_{\nu,\gamma}(\mathbf{r},\tau),
 ```
@@ -164,7 +164,7 @@ and in `momentum` space by
 
 Consider a ``D`` dimensional finite periodic lattice, where ``\mathbf{a}_d`` and ``\mathbf{b}_d`` denote the corresponding lattice vectors and reciprocal lattice vectors, where ``d \in [1,D]``.
 The extent of the lattice in unit cells in the direction of each of the lattice vectors is denoted by ``L_d``.
-Given these definitions, the displacement vectors are parametetized as
+Given these definitions, the displacement vectors are parameterized as
 ```math
 \mathbf{r} = \sum_{d=1}^D \mathtt{R}_d \mathbf{a}_d,
 ```
@@ -173,7 +173,7 @@ Similarly, the set of ``\mathbf{k}``-points associated with the finite lattice a
 ```math
 \mathbf{k} = \sum_{d=1}^D \left( \frac{\mathtt{K}_d}{L_d} \right) \mathbf{b}_d
 ```
-and then reported in term of the set of integers ``\mathtt{K}_d \in [0, L_d)``.
+and then reported in terms of the set of integers ``\mathtt{K}_d \in [0, L_d)``.
 
 ### Correlation Function Reporting Conventions
 
@@ -185,8 +185,8 @@ In this section we review the various correlation measurements that the [SmoQyDQ
 package currently supports.
 
 - `greens`: (`ORBITAL_ID`) Measures spin averaged [single-particle electron Green's functions.](https://smoqysuite.github.io/JDQMCMeasurements.jl/stable/api/#JDQMCMeasurements.greens!)
-- `greens_up`: (`ORBITAL_ID`) Measures spin-up [single-particle electron Green's functions.](https://smoqysuite.github.io/JDQMCMeasurements.jl/stable/api/#JDQMCMeasurements.greens!).
-- `greens_dn`: (`ORBITAL_ID`) Measures spin-down [single-particle electron Green's functions.](https://smoqysuite.github.io/JDQMCMeasurements.jl/stable/api/#JDQMCMeasurements.greens!).
+- `greens_up`: (`ORBITAL_ID`) Measures spin-up [single-particle electron Green's functions.](https://smoqysuite.github.io/JDQMCMeasurements.jl/stable/api/#JDQMCMeasurements.greens!)
+- `greens_dn`: (`ORBITAL_ID`) Measures spin-down [single-particle electron Green's functions.](https://smoqysuite.github.io/JDQMCMeasurements.jl/stable/api/#JDQMCMeasurements.greens!)
 - `density`: (`ORBITAL_ID`) Measures [total density correlation functions.](https://smoqysuite.github.io/JDQMCMeasurements.jl/stable/api/#JDQMCMeasurements.density_correlation!)
 - `spin_z`: (`ORBITAL_ID`) Measures [spin-z correlation functions.](https://smoqysuite.github.io/JDQMCMeasurements.jl/stable/api/#JDQMCMeasurements.spin_z_correlation!)
 - `spin_x`: (`ORBITAL_ID`) Measures [spin-x correlation functions.](https://smoqysuite.github.io/JDQMCMeasurements.jl/stable/api/#JDQMCMeasurements.spin_x_correlation!)
@@ -201,8 +201,8 @@ package currently supports.
 
 ### Composite Correlation Measurements
 
-Lastly, with the [`initialize_composite_correlation_measurement!`](@ref) it is possible to make user named composite correlation measurements, defined
-by a linear combination of one of the above correlation measuremesnts of the form
+Lastly, with the [`initialize_composite_correlation_measurement!`](@ref) function it is possible to make user-named composite correlation measurements, defined
+by a linear combination of one of the above correlation measurements of the form
 ```math
 \hat{O}_\mathbf{i} = \sum_\nu c_\nu \hat{O}_{\mathbf{i},\nu},
 ```

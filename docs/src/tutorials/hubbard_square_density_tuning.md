@@ -20,7 +20,7 @@ compressibility (which is used to adjust the chemical potential) will become cha
 ## Import Packages
 Compared to the previous [1c) Square Hubbard Model with Checkpointing](@ref) tutorial,
 we now need to import the [MuTuner.jl](https://github.com/cohensbw/MuTuner.jl.git)
-package, which is reexported by [SmoQyDQMC.jl](https://github.com/SmoQySuite/SmoQyDQMC.jl.git)
+package, which is re-exported by [SmoQyDQMC.jl](https://github.com/SmoQySuite/SmoQyDQMC.jl.git)
 
 ````julia
 using SmoQyDQMC

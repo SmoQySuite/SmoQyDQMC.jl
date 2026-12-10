@@ -65,7 +65,7 @@ end
         η::Union{Vector{E},Nothing} = nothing
     ) where {T<:Number, E<:AbstractFloat, D, N}
 
-Initialize and return an instance of [`TightBindingModel`](@ref), also adding/recording the bond defintions `t_bonds` to the
+Initialize and return an instance of [`TightBindingModel`](@ref), also adding/recording the bond definitions `t_bonds` to the
 [`ModelGeometry`](@ref) instance `model_geometry`.
 """
 function TightBindingModel(;
@@ -236,7 +236,7 @@ and ``\mu`` is the chemical potential.
 - `μ::E`: The chemical potential ``\mu.``
 - `const ϵ::Vector{E}`: A vector containing the on-site energy ``\epsilon_i`` for each orbital in the lattice.
 - `const t::Vector{T}`: The hopping energy ``t_{i,j}`` associated with each pair of neighboring orbitals connected by a bond in the lattice.
-- `const neighbor_table::Matrix{Int}`: Neighbor table containing all pairs of orbitals in the lattices connected by a bond, with a non-zero hopping energy between them.
+- `const neighbor_table::Matrix{Int}`: Neighbor table containing all pairs of orbitals in the lattice connected by a bond, with a non-zero hopping energy between them.
 - `const bond_ids::Vector{Int}`: The bond ID definitions that define the types of hopping in the lattice.
 - `const hopping_slices::Vector{UnitRange{Int}}`: Slices of `neighbor_table` corresponding to given hopping ID i.e. the neighbors `neighbor_table[:,i]` corresponds to the `i`'th hopping ID.
 - `const norbital::Int`: Number of orbitals per unit cell.

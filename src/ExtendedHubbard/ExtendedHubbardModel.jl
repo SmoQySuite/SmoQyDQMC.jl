@@ -11,12 +11,12 @@ If the type field `ph_sym_form = false` then the particle-hole asymmetric form o
     & -\hat{n}_{\mathbf{j}+\mathbf{r},\nu,\uparrow}\hat{n}_{\mathbf{j}+\mathbf{r},\nu\downarrow}-\hat{n}_{\mathbf{j},\eta,\uparrow}\hat{n}_{\mathbf{j},\eta\downarrow}+\tfrac{3}{2}\hat{n}_{\mathbf{j}+\mathbf{r},\nu}+\tfrac{3}{2}\hat{n}_{\mathbf{j},\eta}\bigg]
 \end{align*}
 ```
-is used, where ``\mathbf{j}`` specifies a unit cell in the lattice, ``\mathbf{r}`` is a displacement in units, and ``\nu`` and ``\eta`` specify the orbital in a given unit cell.
+is used, where ``\mathbf{j}`` specifies a unit cell in the lattice, ``\mathbf{r}`` is a displacement in unit cells, and ``\nu`` and ``\eta`` specify the orbital in a given unit cell.
 Here, ``\hat{n}_{\mathbf{j},\eta} = (\hat{n}_{\uparrow,\mathbf{j},\eta} + \hat{n}_{\downarrow,\mathbf{j},\eta})`` is the electron number operator for orbital
 ``\eta`` in unit cell ``\mathbf{j}`` in the lattice. Therefore, ``V_{(\mathbf{j}+\mathbf{r},\nu),(\mathbf{j},\eta)}`` controls the strength of the
 extended Hubbard interaction between orbital ``\eta`` in unit cell ``\mathbf{j}`` and orbital ``\nu`` in unit cell ``\mathbf{j}+\mathbf{r}``.
 
-If the type field `ph_sym_form = true`, then the particle-hole symmetric for the extended Hubbard interaction
+If the type field `ph_sym_form = true`, then the particle-hole symmetric form of the extended Hubbard interaction
 ```math
 \begin{align*}
 \hat{H}_{V}=\sum_{\mathbf{j},\mathbf{r},\nu,\eta}V_{(\mathbf{j}+\mathbf{r},\nu),(\mathbf{j},\eta)}&(\hat{n}_{\mathbf{j}+\mathbf{r},\nu}-1)(\hat{n}_{\mathbf{j},\eta}-1) \\

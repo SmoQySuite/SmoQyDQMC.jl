@@ -15,17 +15,17 @@
         phonon_id_pairs = nothing
     ) where {H<:Number, T<:Number, R<:Real, P<:AbstractPropagator{T}}
 
-Randomly sample a pairs of phonon modes and exchange the phonon fields associated with the pair of phonon modes.
+Randomly sample a pair of phonon modes and exchange the phonon fields associated with the pair of phonon modes.
 This function returns `(accepted, logdetGup, sgndetGup, logdetGdn, sgndetGdn)`.
 
 # Arguments
 
-- `Gup::Matrix{H}`: Spin-up equal-time Greens function matrix.
-- `logdetGup::R`: Log of the determinant of the spin-up equal-time Greens function matrix.
-- `sgndetGup::H`: Sign/phase of the determinant of the spin-up equal-time Greens function matrix.
-- `Gdn::Matrix{H}`: Spin-down equal-time Greens function matrix.
-- `logdetGdn::R`: Log of the determinant of the spin-down equal-time Greens function matrix.
-- `sgndetGdn::H`: Sign/phase of the determinant of the spin-down equal-time Greens function matrix.
+- `Gup::Matrix{H}`: Spin-up equal-time Green's function matrix.
+- `logdetGup::R`: Log of the determinant of the spin-up equal-time Green's function matrix.
+- `sgndetGup::H`: Sign/phase of the determinant of the spin-up equal-time Green's function matrix.
+- `Gdn::Matrix{H}`: Spin-down equal-time Green's function matrix.
+- `logdetGdn::R`: Log of the determinant of the spin-down equal-time Green's function matrix.
+- `sgndetGdn::H`: Sign/phase of the determinant of the spin-down equal-time Green's function matrix.
 - `electron_phonon_parameters::ElectronPhononParameters{T,R}`: Electron-phonon parameters, including the current phonon configuration.
 
 # Keyword Arguments
@@ -39,7 +39,7 @@ This function returns `(accepted, logdetGup, sgndetGup, logdetGdn, sgndetGdn)`.
 - `Bup::Vector{P}`: Spin-up propagators for each imaginary time slice.
 - `Bdn::Vector{P}`: Spin-down propagators for each imaginary time slice.
 - `rng::AbstractRNG`: Random number generator used in method instead of global random number generator, important for reproducibility.
-- `phonon_id_pairs = nothing`: Collection of phonon type pairs (specified by pairs of `PHONON_ID` values) in the unit cell to randomly sample a phonon modes from. If `nothing` then all phonon mode pairs in the unit cell are considered.
+- `phonon_id_pairs = nothing`: Collection of phonon type pairs (specified by pairs of `PHONON_ID` values) in the unit cell to randomly sample a pair of phonon modes from. If `nothing` then all phonon mode pairs in the unit cell are considered.
 """
 function swap_update!(
     # ARGUMENTS
@@ -255,14 +255,14 @@ end
         phonon_id_pairs = nothing
     ) where {H<:Number, T<:Number, R<:Real, P<:AbstractPropagator{T}}
 
-Randomly sample a pairs of phonon modes and exchange the phonon fields associated with the pair of phonon modes.
+Randomly sample a pair of phonon modes and exchange the phonon fields associated with the pair of phonon modes.
 This function returns `(accepted, logdetG, sgndetG)`.
 
 # Arguments
 
-- `G::Matrix{H}`: equal-time Greens function matrix.
-- `logdetG::R`: Log of the determinant of the equal-time Greens function matrix.
-- `sgndetG::H`: Sign/phase of the determinant of the equal-time Greens function matrix.
+- `G::Matrix{H}`: equal-time Green's function matrix.
+- `logdetG::R`: Log of the determinant of the equal-time Green's function matrix.
+- `sgndetG::H`: Sign/phase of the determinant of the equal-time Green's function matrix.
 - `electron_phonon_parameters::ElectronPhononParameters{T,R}`: Electron-phonon parameters, including the current phonon configuration.
 
 # Keyword Arguments
@@ -272,7 +272,7 @@ This function returns `(accepted, logdetG, sgndetG)`.
 - `fermion_greens_calculator_alt::FermionGreensCalculator{H,R}`: Used to calculate matrix factorizations for proposed state.
 - `B::Vector{P}`: Propagators for each imaginary time slice.
 - `rng::AbstractRNG`: Random number generator used in method instead of global random number generator, important for reproducibility.
-- `phonon_id_pairs = nothing`: Collection of phonon type pairs in the unit cell to randomly sample a phonon modes from. If `nothing` then all phonon mode pairs in the unit cell are considered.
+- `phonon_id_pairs = nothing`: Collection of phonon type pairs in the unit cell to randomly sample a pair of phonon modes from. If `nothing` then all phonon mode pairs in the unit cell are considered.
 """
 function swap_update!(
     # ARGUMENTS

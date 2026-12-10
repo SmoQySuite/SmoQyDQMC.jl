@@ -1,7 +1,7 @@
 @doc raw"""
     PhononParameters{E<:AbstractFloat}
 
-Defines the parameters for each phonon in the lattice, includes the phonon field configuration.
+Defines the parameters for each phonon in the lattice, including the phonon field configuration.
 
 # Fields
 

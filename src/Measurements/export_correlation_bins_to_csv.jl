@@ -27,9 +27,9 @@
         delimiter::String = " "
     )
 
-Export the binned data for a specified type of correlation to an CSV file living in the directory `/datafolder/type/correlation/space`.
+Export the binned data for a specified type of correlation to a CSV file living in the directory `/datafolder/type/correlation/space`.
 The type of correlation function is specified by `type ∈ ("equal-time", "time-displaced", "integrated")`.
-Where the correlation function is in position or momentum space is given by `space ∈ ("momentum", "position")`.
+Whether the correlation function is in position or momentum space is given by `space ∈ ("momentum", "position")`.
 The `pIDs` keyword specifies for which process IDs the binned correlation data is exported.
 If `pIDs = Int[]`, then the binned correlation data for all process IDs is exported.
 If `write_index_key = true`, then another CSV file is written to the `/datafolder/type/correlation/space` directory which provides a key

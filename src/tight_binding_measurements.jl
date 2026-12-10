@@ -91,7 +91,7 @@ end
 
 Calculate the average hopping energy
 ``\epsilon_{\rm hopping} = -\langle t_{l,\langle i,j \rangle} \hat{c}^\dagger_{\sigma,i} \hat{c}_{\sigma,j} + {\rm h.c.} \rangle``
-for the hopping defined by the the `hopping_id`.
+for the hopping defined by the `hopping_id`.
 """
 function measure_hopping_energy(
     tight_binding_parameters::TightBindingParameters{T,E},

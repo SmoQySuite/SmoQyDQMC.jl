@@ -161,7 +161,7 @@ end
         electron_phonon_model::ElectronPhononModel{T,E,D}
     ) where {T,E,D}
 
-Initialize and return null (empty) instance of [`DispersionParameters`](@ref).
+Initialize and return a null (empty) instance of [`DispersionParameters`](@ref).
 """
 function DispersionParameters(
     electron_phonon_model::ElectronPhononModel{T,E,D}

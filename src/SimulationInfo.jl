@@ -2,14 +2,14 @@
     SimulationInfo
 
 Contains identification information about simulation, including the location data is written to,
-the simulation ID, and MPI process ID, and whether this simulation started a new simulation or resumed
+the simulation ID and MPI process ID, and whether this simulation started a new simulation or resumed
 a previous simulation.
 
 # Fields
 
 - `filepath::String`: File path to where data folder lives.
 - `datafolder_prefix`: Prefix for the data folder name.
-- `datafolder_name::String`: The data folder name, given by `$(datafolder_prefix)_$(sID)`.
+- `datafolder_name::String`: The data folder name, given by `$(datafolder_prefix)-$(sID)`.
 - `datafolder::String`: The data folder, including filepath, given by `joinpath(filepath, datafolder_name)`.
 - `pID::Int`: MPI process ID, defaults to 0 if MPI not being used.
 - `sID::Int`: Simulation ID.
@@ -21,7 +21,7 @@ a previous simulation.
 # Notes
 
 If `write_bins_concurrent = true`, then the elements of `bin_files` correspond to the HDF5 bin filenames, assuming the vector elements are converted to strings.
-If `write_bins_concurrent = false`, then the elements of the `bin_files` correspond to a byte vector representation of a HDF5 file containing the binned data.
+If `write_bins_concurrent = false`, then the elements of the `bin_files` correspond to a byte vector representation of an HDF5 file containing the binned data.
 For small simulations that run very fast setting `write_bins_concurrent = false` can make sense, as it significantly reduces the frequency of file IO during the simulation.
 This can cause issues on some clusters with respect to overtaxing the cluster network if data is being written to file too frequently during the simulation.
 However, for most larger simulations it is advisable to set `write_bins_concurrent = true` as this significantly reduces the memory footprint of the simulation,
@@ -71,7 +71,7 @@ end
         pID::Int=0
     )
 
-Initialize and return in instance of the type [`SimulationInfo`](@ref).
+Initialize and return an instance of the type [`SimulationInfo`](@ref).
 """
 function SimulationInfo(;
     # KEYWORD ARGUMENTS
@@ -134,7 +134,7 @@ end
         filename = @sprintf "simulation_info_sID-%d_pID-%d.toml" sim_info.sID sim_info.pID
     )
 
-Save the contents `sim_info` to a TOML file, and add an optional additional table to the
+Save the contents of `sim_info` to a TOML file, and add an optional additional table to the
 output file based on the contents of a dictionary `metadata`.
 """
 function save_simulation_info(

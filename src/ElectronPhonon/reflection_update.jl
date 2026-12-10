@@ -20,12 +20,12 @@ This function returns `(accepted, logdetGup, sgndetGup, logdetGdn, sgndetGdn)`.
 
 # Arguments
 
-- `Gup::Matrix{H}`: Spin-up equal-time Greens function matrix.
-- `logdetGup::R`: Log of the determinant of the spin-up equal-time Greens function matrix.
-- `sgndetGup::H`: Sign/phase of the determinant of the spin-up equal-time Greens function matrix.
-- `Gdn::Matrix{H}`: Spin-down equal-time Greens function matrix.
-- `logdetGdn::R`: Log of the determinant of the spin-down equal-time Greens function matrix.
-- `sgndetGdn::H`: Sign/phase of the determinant of the spin-down equal-time Greens function matrix.
+- `Gup::Matrix{H}`: Spin-up equal-time Green's function matrix.
+- `logdetGup::R`: Log of the determinant of the spin-up equal-time Green's function matrix.
+- `sgndetGup::H`: Sign/phase of the determinant of the spin-up equal-time Green's function matrix.
+- `Gdn::Matrix{H}`: Spin-down equal-time Green's function matrix.
+- `logdetGdn::R`: Log of the determinant of the spin-down equal-time Green's function matrix.
+- `sgndetGdn::H`: Sign/phase of the determinant of the spin-down equal-time Green's function matrix.
 - `electron_phonon_parameters::ElectronPhononParameters{T,R}`: Electron-phonon parameters, including the current phonon configuration.
 
 # Keyword Arguments
@@ -250,9 +250,9 @@ This function returns `(accepted, logdetG, sgndetG)`.
 
 # Arguments
 
-- `G::Matrix{H}`: equal-time Greens function matrix.
-- `logdetG::R`: Log of the determinant of the equal-time Greens function matrix.
-- `sgndetG::H`: Sign/phase of the determinant of the equal-time Greens function matrix.
+- `G::Matrix{H}`: equal-time Green's function matrix.
+- `logdetG::R`: Log of the determinant of the equal-time Green's function matrix.
+- `sgndetG::H`: Sign/phase of the determinant of the equal-time Green's function matrix.
 - `electron_phonon_parameters::ElectronPhononParameters{T,R}`: Electron-phonon parameters, including the current phonon configuration.
 
 # Keyword Arguments

@@ -1,12 +1,12 @@
 @doc raw"""
     HolsteinParameters{E<:AbstractFloat}
 
-Defines the Holstein coupling parameters in lattice.
+Defines the Holstein coupling parameters in the lattice.
 
 # Fields
 
 - `nholstein::Int`: The number of types of Holstein couplings.
-- `Nholstein::Int`: Total number of Holstein couplings in lattice.
+- `Nholstein::Int`: Total number of Holstein couplings in the lattice.
 - `α::Vector{E}`: Linear Holstein coupling.
 - `α2::Vector{E}`: Quadratic Holstein coupling.
 - `α3::Vector{E}`: Cubic Holstein coupling.
@@ -172,7 +172,7 @@ end
         electron_phonon_model::ElectronPhononModel{T,E,D}
     ) where {T,E,D}
 
-Initialize and return null (empty) instance of [`HolsteinParameters`](@ref).
+Initialize and return a null (empty) instance of [`HolsteinParameters`](@ref).
 """
 function HolsteinParameters(
     electron_phonon_model::ElectronPhononModel{T,E,D}

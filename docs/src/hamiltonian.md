@@ -39,18 +39,18 @@ introduces anharmonic contributions to the oscillator potential. The third term
 ```math
 \begin{align*}
     \hat{\mathcal{U}}_{\rm disp} =& \sum_{\substack{\mathbf{i},\nu \\ \mathbf{j},\gamma}}
-        \frac{M_{\mathbf{i},\alpha}M_{\mathbf{j},\gamma}}{M_{\mathbf{i},\alpha}+M_{\mathbf{j},\gamma}}\left[
-            \tilde{\Omega}^2_{0,(\mathbf{i},\alpha),(\mathbf{j},\gamma)}(\hat{X}_{\mathbf{i},\nu}-\zeta_{(\mathbf{i},\alpha),(\mathbf{j},\gamma)}\hat{X}_{\mathbf{j},\gamma})^2
-            + \frac{1}{12}\tilde{\Omega}^2_{a,(\mathbf{i},\alpha),(\mathbf{j},\gamma)}(\hat{X}_{\mathbf{i},\nu}-\zeta_{(\mathbf{i},\alpha),(\mathbf{j},\gamma)}\hat{X}_{\mathbf{j},\gamma})^4
+        \frac{M_{\mathbf{i},\nu}M_{\mathbf{j},\gamma}}{M_{\mathbf{i},\nu}+M_{\mathbf{j},\gamma}}\left[
+            \tilde{\Omega}^2_{0,(\mathbf{i},\nu),(\mathbf{j},\gamma)}(\hat{X}_{\mathbf{i},\nu}-\zeta_{(\mathbf{i},\nu),(\mathbf{j},\gamma)}\hat{X}_{\mathbf{j},\gamma})^2
+            + \frac{1}{12}\tilde{\Omega}^2_{a,(\mathbf{i},\nu),(\mathbf{j},\gamma)}(\hat{X}_{\mathbf{i},\nu}-\zeta_{(\mathbf{i},\nu),(\mathbf{j},\gamma)}\hat{X}_{\mathbf{j},\gamma})^4
         \right]
 \end{align*}
 ```
 introduces coupling (or dispersion) between the QHO modes. The sums over ``\mathbf{i} \ (\mathbf{j})`` and ``\nu \ (\gamma)`` run over unit cells in the lattice and phonon modes within each unit cell.
 
-The position and momentum operators for each QHO mode are ``\hat{X}_{\mathbf{i},\nu}`` and ``\hat{P}_{\mathbf{i},\nu}`` respectively, with corresponding phonon mass ``M_{\mathbf{i},\nu}``. The spring constant is ``K_{\mathbf{i},\nu} = M_{\mathbf{i},\nu} \Omega_{0,\mathbf{i},\nu}^2``, with ``\Omega_{0,\mathbf{i},\nu}`` specifying the phonon frequency.  ``\hat{\mathcal{U}}_{\rm anh}`` then introduces an anharmonic ``\hat{X}_{\mathbf{i},\nu}^4`` contribution to the QHO potential energy that is controlled by the parameter ``\Omega_{a,\mathbf{i},\nu}``. Similarly, ``\tilde{\Omega}_{0,(\mathbf{i},\alpha),(\mathbf{j},\gamma)} \ (\tilde{\Omega}_{a,(\mathbf{i},\alpha),(\mathbf{j},\gamma)})`` is the coefficient controlling harmonic (anharmonic) dispersion between QHO modes.
-The parameter ``\zeta_{(\mathbf{i},\alpha),(\mathbf{j},\gamma)} = \pm 1`` determines whether the difference or sum appears of pairs of phonon displacements
-appears the dispersive coupling terms.
-Note that unlike harmonic parameters ``\Omega_{0,\mathbf{i},\nu}`` and ``\tilde{\Omega}_{0,(\mathbf{i},\alpha),(\mathbf{j},\gamma)}``, the anharmonic parameters ``\Omega_{a,\mathbf{i},\nu}`` and ``\tilde{\Omega}_{a,(\mathbf{i},\alpha),(\mathbf{j},\gamma)}`` do not have units of frequency, but instead include an additional factor of inverse length squared.
+The position and momentum operators for each QHO mode are ``\hat{X}_{\mathbf{i},\nu}`` and ``\hat{P}_{\mathbf{i},\nu}`` respectively, with corresponding phonon mass ``M_{\mathbf{i},\nu}``. The spring constant is ``K_{\mathbf{i},\nu} = M_{\mathbf{i},\nu} \Omega_{0,\mathbf{i},\nu}^2``, with ``\Omega_{0,\mathbf{i},\nu}`` specifying the phonon frequency.  ``\hat{\mathcal{U}}_{\rm anh}`` then introduces an anharmonic ``\hat{X}_{\mathbf{i},\nu}^4`` contribution to the QHO potential energy that is controlled by the parameter ``\Omega_{a,\mathbf{i},\nu}``. Similarly, ``\tilde{\Omega}_{0,(\mathbf{i},\nu),(\mathbf{j},\gamma)} \ (\tilde{\Omega}_{a,(\mathbf{i},\nu),(\mathbf{j},\gamma)})`` is the coefficient controlling harmonic (anharmonic) dispersion between QHO modes.
+The parameter ``\zeta_{(\mathbf{i},\nu),(\mathbf{j},\gamma)} = \pm 1`` determines whether the difference or sum of pairs of phonon displacements
+appears in the dispersive coupling terms.
+Note that unlike harmonic parameters ``\Omega_{0,\mathbf{i},\nu}`` and ``\tilde{\Omega}_{0,(\mathbf{i},\nu),(\mathbf{j},\gamma)}``, the anharmonic parameters ``\Omega_{a,\mathbf{i},\nu}`` and ``\tilde{\Omega}_{a,(\mathbf{i},\nu),(\mathbf{j},\gamma)}`` do not have units of frequency, but instead include an additional factor of inverse length squared.
 
 The electron kinetic energy is conveniently expressed as
 ```math
@@ -76,7 +76,7 @@ where ``t_{\sigma,(\mathbf{i},\nu),(\mathbf{j},\gamma)}`` is the spin-``\sigma``
         \right]. 
 \end{align*}
 ```
-Here, the modulations of the spin-``\sigma`` hopping integrals to ``m``\textsuperscript{th} ``(=1-4)`` order in displacement are controlled by the parameters ``\alpha_{\sigma,m,(\mathbf{i},\nu,\eta),(\mathbf{j},\gamma,\rho)}``. Note that if the corresponding bare hopping amplitude ``t_{\sigma,(\mathbf{i},\eta),(\mathbf{j},\rho)}`` is complex, then the ``\alpha_{\sigma,m,(\mathbf{i},\nu,\eta),(\mathbf{j},\gamma,\rho)}`` parameter is defined to share the same complex phase. This convention ensures that ``e``-ph interaction only modulates the magnitude of the hopping amplitude and not the phase.
+Here, the modulations of the spin-``\sigma`` hopping integrals to ``m^{\rm th}`` ``(m=1-4)`` order in displacement are controlled by the parameters ``\alpha_{\sigma,m,(\mathbf{i},\nu,\eta),(\mathbf{j},\gamma,\rho)}``. Note that if the corresponding bare hopping amplitude ``t_{\sigma,(\mathbf{i},\eta),(\mathbf{j},\rho)}`` is complex, then the ``\alpha_{\sigma,m,(\mathbf{i},\nu,\eta),(\mathbf{j},\gamma,\rho)}`` parameter is defined to share the same complex phase. This convention ensures that the ``e``-ph interaction only modulates the magnitude of the hopping amplitude and not the phase.
 
 Lastly, the electron potential energy is expressed as
 ```math
@@ -105,7 +105,7 @@ The second term
     \end{cases}
 \end{align*}
 ```
-is the contribution to the spin-``\sigma`` electron potential energy that results from a Holstein- or Fr{\"o}hlich-like coupling to the lattice degrees of freedom. The parameter ``\kappa_{\sigma,m,(\mathbf{i},\nu),(\mathbf{j},\gamma)}`` controls the strength of this coupling in the ``\hat{\mathcal{V}}_{\text{hol},\sigma}`` term. It is important to note that the two parametrizations that are available in [`SmoQyDQMC.jl`](https://github.com/SmoQySuite/SmoQyDQMC.jl)  are inequivalent, with the first being particle-hole symmetric in the atomic limit.
+is the contribution to the spin-``\sigma`` electron potential energy that results from a Holstein- or Fröhlich-like coupling to the lattice degrees of freedom. The parameter ``\kappa_{\sigma,m,(\mathbf{i},\nu),(\mathbf{j},\gamma)}`` controls the strength of this coupling in the ``\hat{\mathcal{V}}_{\text{hol},\sigma}`` term. It is important to note that the two parametrizations that are available in [`SmoQyDQMC.jl`](https://github.com/SmoQySuite/SmoQyDQMC.jl) are inequivalent, with the first being particle-hole symmetric in the atomic limit.
 
 The third term
 ```math
@@ -117,7 +117,7 @@ The third term
     \end{cases}
 \end{align*}
 ```
-defines the intra-orbtial/local Hubbard interaction, where ``U_{\mathbf{i},\nu}`` is the interaction strength. Note that [`SmoQyDQMC.jl`](https://github.com/SmoQySuite/SmoQyDQMC.jl)  allows the user to parameterize the Hubbard interaction using either functional form for ``\hat {\mathcal V}_{\rm hub}``. 
+defines the intra-orbital/local Hubbard interaction, where ``U_{\mathbf{i},\nu}`` is the interaction strength. Note that [`SmoQyDQMC.jl`](https://github.com/SmoQySuite/SmoQyDQMC.jl) allows the user to parameterize the Hubbard interaction using either functional form for ``\hat {\mathcal V}_{\rm hub}``. 
 The top-most is particle-hole symmetric and is often useful at half-filling.
 
 Lastly, the fourth term

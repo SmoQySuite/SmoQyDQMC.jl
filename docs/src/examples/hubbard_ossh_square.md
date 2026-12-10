@@ -189,7 +189,7 @@ function run_simulation(
             Ω_mean = Ω
         )
 
-        # Add x-direction optical ssh phonon to electron-phonon model.
+        # Add x-direction optical SSH phonon to electron-phonon model.
         phonon_x_id = add_phonon_mode!(
             electron_phonon_model = electron_phonon_model,
             phonon_mode = phonon_x
@@ -201,7 +201,7 @@ function run_simulation(
             Ω_mean = Ω
         )
 
-        # Add y-direction optical ssh phonon to electron-phonon model.
+        # Add y-direction optical SSH phonon to electron-phonon model.
         phonon_y_id = add_phonon_mode!(
             electron_phonon_model = electron_phonon_model,
             phonon_mode = phonon_y
@@ -287,7 +287,7 @@ function run_simulation(
         # Initialize the electron-phonon interaction related measurements.
         initialize_measurements!(measurement_container, electron_phonon_model)
 
-        # Initialize the hubbard interaction related measurements.
+        # Initialize the Hubbard interaction related measurements.
         initialize_measurements!(measurement_container, hubbard_model)
 
         # Initialize the single-particle electron Green's function measurement.

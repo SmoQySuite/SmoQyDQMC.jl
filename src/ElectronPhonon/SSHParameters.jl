@@ -1,18 +1,18 @@
 @doc raw"""
     SSHParameters{T<:Number}
 
-Defines the SSH coupling parameters in lattice.
+Defines the SSH coupling parameters in the lattice.
 
 # Fields
 
 - `nssh::Int`: Number of types of SSH couplings.
-- `Nssh::Int`: Number of SSH couplings in lattice.
+- `Nssh::Int`: Number of SSH couplings in the lattice.
 - `α::Vector{T}`: Linear SSH coupling.
 - `α2::Vector{T}`: Quadratic SSH coupling.
 - `α3::Vector{T}`: Cubic SSH coupling.
 - `α4::Vector{T}`: Quartic SSH coupling.
 - `neighbor_table::Matrix{Int}`: Neighbor table to SSH coupling.
-- `coupling_to_phonon::Matrix{Int}`: Maps each SSH coupling onto that pair of coupled phonons.
+- `coupling_to_phonon::Matrix{Int}`: Maps each SSH coupling onto the pair of coupled phonons.
 - `init_phonon_to_coupling::Vector{Vector{Int}}`: Maps initial phonon mode to corresponding SSH coupling(s).
 - `final_phonon_to_coupling::Vector{Vector{Int}}`: Maps final phonon mode to corresponding SSH coupling(s).
 - `hopping_to_couplings::Vector{Vector{Int}}`: Maps hopping in the tight-binding model onto SSH couplings.
@@ -211,7 +211,7 @@ end
         electron_phonon_model::ElectronPhononModel{T,E,D}
     ) where {T,E,D}
 
-Initialize and return null (empty) instance of [`SSHParameters`](@ref).
+Initialize and return a null (empty) instance of [`SSHParameters`](@ref).
 """
 function SSHParameters(
     electron_phonon_model::ElectronPhononModel{T,E,D}

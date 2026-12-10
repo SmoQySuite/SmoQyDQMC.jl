@@ -570,15 +570,15 @@ where the composite operator is
 ```math
 \hat{\Phi}_{\mathbf{\mathbf{r}}}(\tau)=\sum_{\nu}c_{\nu}\hat{O}_{\mathbf{r},\nu}(\tau).
 ```
-The sum over ``\mathbf{i}`` runs over all unit cells, ``\mathbf{r}`` denotes a displacement in unit cells and ``N`` is the number unit cells.
+The sum over ``\mathbf{i}`` runs over all unit cells, ``\mathbf{r}`` denotes a displacement in unit cells and ``N`` is the number of unit cells.
 The operator type ``\hat{O}^{\nu}`` and corresponding correlation function type ``C_{\mathbf{r}}^{\eta,\nu}(\tau)`` are specified by the `correlation` keyword,
 while ``\nu`` corresponds to labels/IDs specified by the `ids` keyword argument.
-Lastly, the ``c_\nu`` coefficients are specified using the `coefficients` keyword arguments.
-The corresponding fourier transform of this composite correlation function measurement is given by
+Lastly, the ``c_\nu`` coefficients are specified using the `coefficients` keyword argument.
+The corresponding Fourier transform of this composite correlation function measurement is given by
 ```math
 S_{\mathbf{q}}(\tau)=\sum_{\eta,\nu}\sum_{\mathbf{r}}e^{-{\rm i}\mathbf{q}\cdot(\mathbf{r}+\mathbf{r}_{\eta}-\mathbf{r}_{\nu})}C_{\mathbf{r}}^{\eta,\nu}(\tau),
 ```
-where the static vectors ``\mathbf{r}_\nu`` are specified using the `displacement_vecs` keyword arguments.
+where the static vectors ``\mathbf{r}_\nu`` are specified using the `displacement_vecs` keyword argument.
 If `displacement_vecs = nothing` then ``\mathbf{r}_\nu = 0`` for all label/ID values ``\nu``.
 
 On the other hand, if `id_pairs` is passed and `ids = nothing`, then the composite correlation function is given by
@@ -591,7 +591,7 @@ On the other hand, if `id_pairs` is passed and `ids = nothing`, then the composi
 where the ``n`` index runs over pairs of labels/IDs ``(\nu_n, \eta_n)`` specified by the `id_pairs` keyword argument.
 Note that the order of the label/ID pair ``(\nu_n, \eta_n)`` reflects how each tuple in the `id_pairs` vector will be interpreted.
 Once again, operator type ``\hat{O}^{\nu_n}`` and corresponding correlation function type ``C_{\mathbf{r}}^{\eta_n,\nu_n}(\tau)`` are specified by the `correlation` keyword.
-The corresponding fourier transform of this composite correlation function measurement is given by
+The corresponding Fourier transform of this composite correlation function measurement is given by
 ```math
 S_{\mathbf{q}}(\tau)=\sum_{n}\sum_{\mathbf{r}}e^{-{\rm i}\mathbf{q}\cdot(\mathbf{r}+\mathbf{r}_{n})}C_{\mathbf{r}}^{\eta_{n},\nu_{n}}(\tau),
 ```

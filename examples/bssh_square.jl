@@ -1,6 +1,6 @@
 # # Bond Su-Schrieffer-Heeger Square
 #
-# In this example we simulate the optical Su-Schrieffer-Heeger (OSSH) model on a square lattice, with a Hamiltonian given by
+# In this example we simulate the bond Su-Schrieffer-Heeger (BSSH) model on a square lattice, with a Hamiltonian given by
 # ```math
 # \begin{align*}
 # \hat{H} & = \sum_{\langle i,j\rangle}\left(\frac{1}{2M}\hat{P}_{\langle i,j\rangle}^{2}+\frac{1}{2}M\Omega^{2}\hat{X}_{\langle i,j\rangle}^{2}\right) \\
@@ -173,7 +173,7 @@ function run_simulation(
             Ω_mean = Ω
         )
 
-        ## Add x-direction bond ssh phonon to electron-phonon model.
+        ## Add x-direction bond SSH phonon to electron-phonon model.
         phonon_x_id = add_phonon_mode!(
             electron_phonon_model = electron_phonon_model,
             phonon_mode = phonon_x
@@ -185,7 +185,7 @@ function run_simulation(
             Ω_mean = Ω
         )
 
-        ## Add y-direction bond ssh phonon to electron-phonon model.
+        ## Add y-direction bond SSH phonon to electron-phonon model.
         phonon_y_id = add_phonon_mode!(
             electron_phonon_model = electron_phonon_model,
             phonon_mode = phonon_y
@@ -204,7 +204,7 @@ function run_simulation(
             phonon_mode = fphonon
         )
 
-        ## Defines ssh e-ph coupling such that total effective hopping is t_eff = t-α⋅X.
+        ## Defines SSH e-ph coupling such that total effective hopping is t_eff = t-α⋅X.
         bssh_coupling_x = SSHCoupling(
             model_geometry = model_geometry,
             tight_binding_model = tight_binding_model,
@@ -220,7 +220,7 @@ function run_simulation(
             tight_binding_model = tight_binding_model
         )
 
-        ## Defines ssh e-ph coupling such that total effective hopping is t_eff = t-α⋅Y.
+        ## Defines SSH e-ph coupling such that total effective hopping is t_eff = t-α⋅Y.
         bssh_coupling_y = SSHCoupling(
             model_geometry = model_geometry,
             tight_binding_model = tight_binding_model,
@@ -416,7 +416,7 @@ function run_simulation(
     ## Initialize FermionGreensCalculator type.
     fermion_greens_calculator = dqmcf.FermionGreensCalculator(B, β, Δτ, n_stab)
 
-    ## Initialize alternate fermion greens calculator required for performing EFA-HMC, reflection and swap updates below.
+    ## Initialize alternate fermion Green's function calculator required for performing EFA-HMC, reflection and swap updates below.
     fermion_greens_calculator_alt = dqmcf.FermionGreensCalculator(fermion_greens_calculator)
 
     ## Allocate equal-time electron Green's function matrix.

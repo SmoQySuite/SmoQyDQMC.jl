@@ -27,7 +27,7 @@ import SmoQyDQMC.JDQMCFramework as dqmcf
 
 # The [SmoQyDQMC](https://github.com/SmoQySuite/SmoQyDQMC.jl.git) package re-exports several other packages that we will make use of in this tutorial.
 # The first one is [LatticeUtilities](https://github.com/SmoQySuite/LatticeUtilities.jl.git), which we will use to define the lattice geometry for our model.
-# The second submodule is the [JDQMCFramework](https://github.com/SmoQySuite/JDQMCFramework.jl.git) package, which exports useful types and methods for writing
+# The second package is the [JDQMCFramework](https://github.com/SmoQySuite/JDQMCFramework.jl.git) package, which exports useful types and methods for writing
 # a determinant quantum Monte Carlo (DQMC) code, taking care of things like numerical stabilization.
 # We will see how to leverage both these packages in this tutorial.
 
@@ -497,7 +497,7 @@ function run_simulation(;
     Gdn_0τ = similar(Gdn) # Gdn(0,τ)
 
 # Lastly, we initialize two diagnostic parameters `δG` and `δθ` to assess numerical stability during the simulation.
-# The `δG`  parameter is particularly important to keep track of during the simulation, and is defined as
+# The `δG` parameter is particularly important to keep track of during the simulation, and is defined as
 # ```math
 # \delta G = \max \left( | G^{\rm stab.}_\sigma(0,0) - G^{\rm naive}_\sigma(0,0) | \right),
 # ```

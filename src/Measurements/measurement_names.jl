@@ -102,7 +102,7 @@ const CORRELATION_FUNCTIONS = Base.ImmutableDict(
         "dispersion_energy"        => "DISPERSION_ID"
     )
 
-List of all the local measurements than can be made, with a mapping to the
+List of all the local measurements that can be made, with a mapping to the
 corresponding type of ID each measurement is reported in terms of.
 """
 const LOCAL_MEASUREMENTS = Base.ImmutableDict(

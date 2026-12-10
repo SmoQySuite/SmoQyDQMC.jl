@@ -28,7 +28,7 @@
 Export the statistics for a specified type of correlation function from the HDF5 stats file `h5filename` in `datafolder`
 to a CSV file in the directory `/datafolder/type/correlation`, returning the name of the CSV file.
 The type of correlation function is specified by `type ∈ ("equal-time", "time-displaced", "integrated")`.
-Where the correlation function is in position or momentum space is given by `space ∈ ("momentum", "position")`.
+Whether the correlation function is in position or momentum space is given by `space ∈ ("momentum", "position")`.
 Displacements and imaginary-time slices are counted from zero.
 """
 function export_correlation_stats_to_csv(

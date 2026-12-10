@@ -56,7 +56,7 @@ end
         Ω4_std::E = 0.0,
     ) where {E<:AbstractFloat}
 
-Initialize and return a instance of [`PhononMode`](@ref).
+Initialize and return an instance of [`PhononMode`](@ref).
 """
 function PhononMode(;
     # KEYWORD ARGUMENTS
@@ -110,7 +110,7 @@ displacement in unit cells.
 
 - `ph_sym_form::Bool`: If particle-hole symmetric form is used for Holstein coupling.
 - `phonon_id::Int`: The ID ``\nu`` specifying phonon mode getting coupled to.
-- `orbital_id::Int`: The ID ``\kappa`` specifying orbital species the phonon mode getting coupled to.
+- `orbital_id::Int`: The ID ``\kappa`` specifying the orbital species the phonon mode is coupled to.
 - `displacement::SVector{D,Int}`: Static displacement ``r`` in unit cells in the direction of each lattice vector.
 - `α_mean::E`: Mean of the linear Holstein coupling coefficient ``\alpha_{1,\mathbf{i},(\mathbf{r},\kappa,\nu)}.``
 - `α_std::E`: Standard deviation of the linear Holstein coupling coefficient ``\alpha_{1,\mathbf{i},(\mathbf{r},\kappa,\nu)}.``
@@ -178,7 +178,7 @@ end
         ph_sym_form::Bool = true
     ) where {D, E<:AbstractFloat}
 
-Initialize and return a instance of [`HolsteinCoupling`](@ref).
+Initialize and return an instance of [`HolsteinCoupling`](@ref).
 """
 function HolsteinCoupling(;
     # KEYWORD ARGUMENTS
@@ -217,7 +217,7 @@ where ``\sigma`` specifies the electron spin, and the sum over ``\mathbf{i}`` ru
 In the above ``\nu`` and ``\kappa`` IDs specify orbital species in the unit cell,
 and ``\kappa'`` and ``\nu'`` IDs specify the phonon modes getting coupled to.
 Finally, ``\mathbf{r}`` is a static displacement in unit cells in the direction of each lattice vector.
-In that above expression ``t_{\mathbf{i},(\mathbf{r},\kappa,\nu)}`` is the bare hopping amplitude, which is not specified here.
+In the above expression ``t_{\mathbf{i},(\mathbf{r},\kappa,\nu)}`` is the bare hopping amplitude, which is not specified here.
 
 # Fields
 
@@ -290,7 +290,7 @@ end
         α4_std::E = 0.0
     ) where {D, T<:Number, E<:AbstractFloat}
 
-Initialize and return a instance of [`SSHCoupling`](@ref).
+Initialize and return an instance of [`SSHCoupling`](@ref).
 """
 function SSHCoupling(;
     # KEYWORD ARGUMENTS
@@ -353,7 +353,7 @@ In the above ``\nu`` and ``\kappa`` IDs specify the phonon modes in the unit cel
 
 # Fields
 
-- `phonon_ids::NTuple{2,Int}`: ID's for pair of phonon modes getting coupled together.
+- `phonon_ids::NTuple{2,Int}`: IDs for the pair of phonon modes getting coupled together.
 - `displacement::SVector{D,Int}`: Static displacement ``\mathbf{r}`` in unit cells separating the two phonon modes getting coupled.
 - `Ω_mean::E`: Mean dispersive phonon frequency ``\Omega_{\mathbf{i},(\mathbf{r},\kappa,\nu)}.``
 - `Ω_std::E`: Standard deviation of dispersive phonon frequency ``\Omega_{\mathbf{i},(\mathbf{r},\kappa,\nu)}.``
@@ -398,7 +398,7 @@ end
         ζ::Int=1
     ) where {E<:AbstractFloat, D}
 
-Initialize and return a instance of [`PhononDispersion`](@ref).
+Initialize and return an instance of [`PhononDispersion`](@ref).
 """
 function PhononDispersion(;
     # KEYWORD ARGUMENTS

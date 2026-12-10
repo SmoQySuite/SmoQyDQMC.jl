@@ -22,9 +22,9 @@ In either case the bin files are later combined into a single HDF5 file by [`mer
 
 This function also does a few other things:
 1. Normalizes all the measurements by the `bin_size` i.e. the number of measurements that were accumulated into the measurement container.
-2. Take position space correlation function measurements and fourier transform them to momentum space.
-3. Integrate relevant time-displaced correlation function measurements over imaginary time to get the corresponding zero Matsubara frequency correlation function.
-4. Reset all the measurements in `measurement_container` to zero after the measurements are written to file.
+2. Takes position space correlation function measurements and Fourier transforms them to momentum space.
+3. Integrates relevant time-displaced correlation function measurements over imaginary time to get the corresponding zero Matsubara frequency correlation function.
+4. Resets all the measurements in `measurement_container` to zero after the measurements are written to file.
 """
 function write_measurements!(;
     measurement_container::NamedTuple,

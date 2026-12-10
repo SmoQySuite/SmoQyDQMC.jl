@@ -1,6 +1,6 @@
 # # Bond Su-Schrieffer-Heeger Chain
 #
-# In this example we simulate the optical Su-Schrieffer-Heeger (OSSH) model on a 1D chain, with a Hamiltonian given by
+# In this example we simulate the bond Su-Schrieffer-Heeger (BSSH) model on a 1D chain, with a Hamiltonian given by
 # ```math
 # \begin{align*}
 # \hat{H} = \sum_i \left( \frac{1}{2M}\hat{P}_{\langle i+1, i \rangle}^2 + \frac{1}{2}M\Omega^2\hat{X}_{\langle i+1, i \rangle}^2 \right)
@@ -153,7 +153,7 @@ function run_simulation(
             Ω_mean = Ω
         )
 
-        ## Add bond ssh phonon to electron-phonon model.
+        ## Add bond SSH phonon to electron-phonon model.
         phonon_id = add_phonon_mode!(
             electron_phonon_model = electron_phonon_model,
             phonon_mode = phonon
@@ -172,7 +172,7 @@ function run_simulation(
             phonon_mode = fphonon
         )
 
-        ## Defines ssh e-ph coupling such that total effective hopping is t_eff = t-α⋅X.
+        ## Defines SSH e-ph coupling such that total effective hopping is t_eff = t-α⋅X.
         bssh_coupling = SSHCoupling(
             model_geometry = model_geometry,
             tight_binding_model = tight_binding_model,
@@ -338,7 +338,7 @@ function run_simulation(
     ## Initialize FermionGreensCalculator type.
     fermion_greens_calculator = dqmcf.FermionGreensCalculator(B, β, Δτ, n_stab)
 
-    ## Initialize alternate fermion greens calculator required for performing EFA-HMC, reflection and swap updates below.
+    ## Initialize alternate fermion Green's function calculator required for performing EFA-HMC, reflection and swap updates below.
     fermion_greens_calculator_alt = dqmcf.FermionGreensCalculator(fermion_greens_calculator)
 
     ## Allocate equal-time electron Green's function matrix.

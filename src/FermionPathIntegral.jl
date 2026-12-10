@@ -81,7 +81,7 @@ end
         forced_complex_potential::Bool = false
     ) where {T<:Number, R<:AbstractFloat}
 
-Initialize an instance of [`FermionPathIntegral`](@ref) an instance of [`TightBindingParameters`](@ref).
+Initialize an instance of [`FermionPathIntegral`](@ref) given an instance of [`TightBindingParameters`](@ref).
 
 If `forced_complex_kinetic = true`, then the off-diagonal kinetic energy matrices ``K_l`` are assumed to be complex,
 otherwise the matrix element type is inferred.
@@ -476,7 +476,7 @@ end
         calculate_exp_K::Bool
     ) where {P<:AbstractPropagator}
 
-Calculate the propagator matrices ``B_l``, given by `B[l]`, for all imaginary time slice ``\tau = \Delta\tau \cdot l.``
+Calculate the propagator matrices ``B_l``, given by `B[l]`, for all imaginary time slices ``\tau = \Delta\tau \cdot l.``
 If `calculate_exp_V = true`, then calculate the diagonal exponentiated on-site energy matrices.
 If `calculate_exp_K = true`, then calculate the exponentiated hopping matrices.
 """

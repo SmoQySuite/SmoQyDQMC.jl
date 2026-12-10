@@ -169,7 +169,7 @@ The nearest-neighbor hopping amplitude and phonon mass are normalized to unity, 
     bond_3_id = add_bond!(model_geometry, bond_3)
 ````
 
-Next we specify the Honeycomb tight-binding term in our Hamiltonian with the [`TightBindingModel`](@ref) type.
+Next we specify the honeycomb tight-binding term in our Hamiltonian with the [`TightBindingModel`](@ref) type.
 
 ````julia
     # Set nearest-neighbor hopping amplitude to unity,
@@ -196,7 +196,7 @@ Now we need to initialize the electron-phonon part of the Hamiltonian with the [
     )
 ````
 
-Then we need to define and add two types of phonon modes to the model, one for each orbital in the Honeycomb unit cell,
+Then we need to define and add two types of phonon modes to the model, one for each orbital in the honeycomb unit cell,
 using the [`PhononMode`](@ref) type and [`add_phonon_mode!`](@ref) function.
 
 ````julia
@@ -458,7 +458,7 @@ For more information refer to [here](@ref hubbard_square_setup_dqmc).
     # Initialize FermionGreensCalculator type.
     fermion_greens_calculator = dqmcf.FermionGreensCalculator(B, β, Δτ, n_stab)
 
-    # Initialize alternate fermion greens calculator required for performing EFA-HMC, reflection and swap updates below.
+    # Initialize alternate fermion Green's function calculator required for performing EFA-HMC, reflection and swap updates below.
     fermion_greens_calculator_alt = dqmcf.FermionGreensCalculator(fermion_greens_calculator)
 
     # Allocate equal-time electron Green's function matrix.

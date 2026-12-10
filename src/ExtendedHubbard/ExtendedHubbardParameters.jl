@@ -5,7 +5,7 @@ Extended Hubbard interaction parameters for finite lattice.
 
 # Fields
 
-- `V::Vector{T}`: Extended Hubbard interaction strength for each pair neighbors in the lattice.
+- `V::Vector{T}`: Extended Hubbard interaction strength for each pair of neighbors in the lattice.
 - `neighbor_table::Matrix{Int}`: Neighbor table for extended Hubbard interactions on lattice.
 - `bond_ids::Vector{Int}`: Bond IDs used to define extended Hubbard interactions.
 - `ph_sym_form::Bool`: Whether particle-hole symmetric form of extended Hubbard interaction was used.

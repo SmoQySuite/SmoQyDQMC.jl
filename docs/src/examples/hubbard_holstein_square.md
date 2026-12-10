@@ -192,7 +192,7 @@ function run_simulation(
             Ω_mean = Ω
         )
 
-        # Add dispersionless phonon mode phonon to the model.
+        # Add dispersionless phonon mode to the model.
         phonon_id = add_phonon_mode!(
             electron_phonon_model = electron_phonon_model,
             phonon_mode = phonon
@@ -263,7 +263,7 @@ function run_simulation(
         # Initialize the electron-phonon interaction related measurements.
         initialize_measurements!(measurement_container, electron_phonon_model)
 
-        # Initialize the hubbard interaction related measurements.
+        # Initialize the Hubbard interaction related measurements.
         initialize_measurements!(measurement_container, hubbard_model)
 
         # Initialize the single-particle electron Green's function measurement.

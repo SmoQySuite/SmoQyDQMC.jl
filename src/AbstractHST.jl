@@ -52,7 +52,7 @@ _hst_field_type(hst::AbstractHST{T,R}) where {T,R} = T
         hst_parameters::Tuple
     ) where {H<:Number}
 
-Initialize a `FermionPathIntegral` integral type to reflect the the current Hubbard-Stratonovich
+Initialize a `FermionPathIntegral` type to reflect the current Hubbard-Stratonovich
 transformation type represented by `hst_parameters`.
 """
 function initialize!(
@@ -475,7 +475,7 @@ end
         update_stabilization_frequency::Bool = true
     ) where {H<:Number, R<:Real, P<:AbstractPropagator}
 
-Perform local updates to multiple types Hubbard-Stratonovich fields for a spin-symmetric (density channel) Hubbard-Stratonovich transformation.
+Perform local updates to multiple types of Hubbard-Stratonovich fields for a spin-symmetric (density channel) Hubbard-Stratonovich transformation.
 This method returns a tuple containing `(acceptance_rates, logdetG, sgndetG, δG, δθ)`.
 Note that `acceptance_rates` is a tuple returning the acceptance rate for local updates of each type of Hubbard-Stratonovich field that was sampled.
 
@@ -594,12 +594,12 @@ This function returns `(accepted, logdetGup, sgndetGup, logdetGdn, sgndetGdn)`.
 
 # Arguments
 
-- `Gup::Matrix{H}`: Spin-up equal-time Greens function matrix.
-- `logdetGup::R`: Log of the determinant of the spin-up equal-time Greens function matrix.
-- `sgndetGup::H`: Sign/phase of the determinant of the spin-up equal-time Greens function matrix.
-- `Gdn::Matrix{H}`: Spin-down equal-time Greens function matrix.
-- `logdetGdn::R`: Log of the determinant of the spin-down equal-time Greens function matrix.
-- `sgndetGdn::H`: Sign/phase of the determinant of the spin-down equal-time Greens function matrix.
+- `Gup::Matrix{H}`: Spin-up equal-time Green's function matrix.
+- `logdetGup::R`: Log of the determinant of the spin-up equal-time Green's function matrix.
+- `sgndetGup::H`: Sign/phase of the determinant of the spin-up equal-time Green's function matrix.
+- `Gdn::Matrix{H}`: Spin-down equal-time Green's function matrix.
+- `logdetGdn::R`: Log of the determinant of the spin-down equal-time Green's function matrix.
+- `sgndetGdn::H`: Sign/phase of the determinant of the spin-down equal-time Green's function matrix.
 - `hst_parameters::AbstractHST{T,R}`: Hubbard-Stratonovich fields and associated parameters to update.
 
 # Keyword Arguments
@@ -665,9 +665,9 @@ This function returns `(accepted, logdetG, sgndetG)`.
 
 # Arguments
 
-- `G::Matrix{H}`: Equal-time Greens function matrix.
-- `logdetG::R`: Log of the determinant of the equal-time Greens function matrix.
-- `sgndetG::H`: Sign/phase of the determinant of the equal-time Greens function matrix.
+- `G::Matrix{H}`: Equal-time Green's function matrix.
+- `logdetG::R`: Log of the determinant of the equal-time Green's function matrix.
+- `sgndetG::H`: Sign/phase of the determinant of the equal-time Green's function matrix.
 - `hst_parameters::AbstractSymHST{T,R}`: Hubbard-Stratonovich fields and associated parameters to update.
 
 # Keyword Arguments
@@ -761,12 +761,12 @@ This function returns `(accepted, logdetGup, sgndetGup, logdetGdn, sgndetGdn)`.
 
 # Arguments
 
-- `Gup::Matrix{H}`: Spin-up equal-time Greens function matrix.
-- `logdetGup::R`: Log of the determinant of the spin-up equal-time Greens function matrix.
-- `sgndetGup::H`: Sign/phase of the determinant of the spin-up equal-time Greens function matrix.
-- `Gdn::Matrix{H}`: Spin-down equal-time Greens function matrix.
-- `logdetGdn::R`: Log of the determinant of the spin-down equal-time Greens function matrix.
-- `sgndetGdn::H`: Sign/phase of the determinant of the spin-down equal-time Greens function matrix.
+- `Gup::Matrix{H}`: Spin-up equal-time Green's function matrix.
+- `logdetGup::R`: Log of the determinant of the spin-up equal-time Green's function matrix.
+- `sgndetGup::H`: Sign/phase of the determinant of the spin-up equal-time Green's function matrix.
+- `Gdn::Matrix{H}`: Spin-down equal-time Green's function matrix.
+- `logdetGdn::R`: Log of the determinant of the spin-down equal-time Green's function matrix.
+- `sgndetGdn::H`: Sign/phase of the determinant of the spin-down equal-time Green's function matrix.
 - `hst_parameters::AbstractHST{T,R}`: Hubbard-Stratonovich fields and associated parameters to update.
 
 # Keyword Arguments
@@ -778,7 +778,7 @@ This function returns `(accepted, logdetGup, sgndetGup, logdetGdn, sgndetGdn)`.
 - `fermion_greens_calculator_up_alt::FermionGreensCalculator{H,R}`: Used to calculate matrix factorizations for proposed spin-up sector state.
 - `fermion_greens_calculator_dn_alt::FermionGreensCalculator{H,R}`: Used to calculate matrix factorizations for proposed spin-down sector state.
 - `Bup::Vector{P}`: Spin-up propagators for each imaginary time slice.
-- `Bdn::Vector{P}`: Spin-down propagators for each imaginary time slice
+- `Bdn::Vector{P}`: Spin-down propagators for each imaginary time slice.
 - `rng::AbstractRNG`: Random number generator used in method instead of global random number generator, important for reproducibility.
 """
 function swap_update!(
@@ -838,9 +838,9 @@ This function returns `(accepted, logdetG, sgndetG)`.
 
 # Arguments
 
-- `G::Matrix{H}`: Equal-time Greens function matrix.
-- `logdetG::R`: Log of the determinant of the equal-time Greens function matrix.
-- `sgndetG::H`: Sign/phase of the determinant of the equal-time Greens function matrix.
+- `G::Matrix{H}`: Equal-time Green's function matrix.
+- `logdetG::R`: Log of the determinant of the equal-time Green's function matrix.
+- `sgndetG::H`: Sign/phase of the determinant of the equal-time Green's function matrix.
 - `hst_parameters::AbstractSymHST{T,R}`: Hubbard-Stratonovich fields and associated parameters to update.
 
 # Keyword Arguments

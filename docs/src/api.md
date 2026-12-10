@@ -133,12 +133,12 @@ init_renormalized_hubbard_parameters()
 
 ## Electron-Phonon Model
 
- - [Electron-Phonon Model Types and Method](@ref)
+ - [Electron-Phonon Model Types and Methods](@ref)
  - [Electron-Phonon Parameter Types and Methods](@ref)
  - [Electron-Phonon Measurements](@ref)
  - [Electron-Phonon Updates](@ref)
 
-### Electron-Phonon Model Types and Method
+### Electron-Phonon Model Types and Methods
 
 ```@docs
 ElectronPhononModel
@@ -248,7 +248,7 @@ merge_bins
 rm_bins
 ```
 
-## Checkpointing Utilities
+### Checkpointing Utilities
 
 ```@docs
 write_jld2_checkpoint

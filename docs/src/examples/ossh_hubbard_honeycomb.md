@@ -5,7 +5,7 @@ EditURL = "../../../examples/ossh_hubbard_honeycomb.jl"
 # Honeycomb Optical Su-Schrieffer-Heeger Hubbard Model
 Download this example as a [Julia script](../assets/scripts/examples/ossh_hubbard_honeycomb.jl).
 
-This script simulates the optical Su-Schrieffer-Heeger (OSSH) Hubbard Model on a honeycomb lattice, as defined
+This script simulates the optical Su-Schrieffer-Heeger (OSSH) Hubbard model on a honeycomb lattice, as defined
 in [Phys. Rev. B 113, 115138](https://journals.aps.org/prb/abstract/10.1103/8p79-4r7x).
 This script can be used to reproduce the results presented in this paper,
 which investigate competition between semi-metal, Kekulé valence bond solid, and antiferromagnetic phases
@@ -105,7 +105,7 @@ function run_simulation(
         metadata["swap_acceptance_rate"] = 0.0
         metadata["local_acceptance_rate"] = 0.0
 
-        # label the sublattice A and B
+        # label the A and B sublattices
         A, B = 1, 2
 
         # Define lattice vectors.
@@ -355,7 +355,7 @@ function run_simulation(
         # Initialize the electron-phonon interaction related measurements.
         initialize_measurements!(measurement_container, electron_phonon_model)
 
-        # Initialize the hubbard interaction related measurements.
+        # Initialize the Hubbard interaction related measurements.
         initialize_measurements!(measurement_container, hubbard_model)
 
         # Initialize the single-particle electron Green's function measurement.
@@ -507,7 +507,7 @@ function run_simulation(
             integrated = true
         )
 
-        # Initialize C3 phonon green's correlation measurement
+        # Initialize C3 phonon Green's function correlation measurement
         initialize_composite_correlation_measurement!(
             measurement_container = measurement_container,
             model_geometry = model_geometry,

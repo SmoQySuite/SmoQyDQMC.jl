@@ -1,5 +1,5 @@
 # # Honeycomb Optical Su-Schrieffer-Heeger Model
-# This script simulates the optical Su-Schrieffer-Heeger (OSSH) Model on a honeycomb lattice, as defined
+# This script simulates the optical Su-Schrieffer-Heeger (OSSH) model on a honeycomb lattice, as defined
 # in [Phys. Rev. B 110, 115130](https://journals.aps.org/prb/abstract/10.1103/PhysRevB.110.115130).
 # This script can be used to reproduce the results presented in this paper, which investigated the emergence of
 # Kekulé valence bond solid order in the honeycomb OSSH model at half-filling via DQMC simulations performed
@@ -95,7 +95,7 @@ function run_simulation(
         metadata["radial_acceptance_rate"] = 0.0
         metadata["swap_acceptance_rate"] = 0.0
 
-        ## label the sublattice A and B
+        ## label the A and B sublattices
         A, B = 1, 2
 
         ## Define lattice vectors.
@@ -460,7 +460,7 @@ function run_simulation(
             integrated = true
         )
 
-        ## Initialize C3 phonon green's correlation measurement
+        ## Initialize C3 phonon Green's function correlation measurement
         initialize_composite_correlation_measurement!(
             measurement_container = measurement_container,
             model_geometry = model_geometry,
@@ -517,7 +517,7 @@ function run_simulation(
     ## Initialize FermionGreensCalculator type.
     fermion_greens_calculator = dqmcf.FermionGreensCalculator(B, β, Δτ, n_stab)
 
-    ## Initialize alternate fermion greens calculator required for performing EFA-HMC, reflection and swap updates below.
+    ## Initialize alternate fermion Green's function calculator required for performing EFA-HMC, reflection and swap updates below.
     fermion_greens_calculator_alt = dqmcf.FermionGreensCalculator(fermion_greens_calculator)
 
     ## Allocate equal-time electron Green's function matrix.

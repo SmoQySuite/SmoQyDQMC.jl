@@ -130,7 +130,7 @@ end
         kwargs...
     )
 
-Checkpoint a simulation by writing a new checkpoint file if necessary
+Checkpoint a simulation by writing a new checkpoint file if necessary.
 The checkpoint file is a [JLD2](https://github.com/JuliaIO/JLD2.jl) binary file.
 
 # Arguments
@@ -141,11 +141,11 @@ The checkpoint file is a [JLD2](https://github.com/JuliaIO/JLD2.jl) binary file.
 # Keyword Arguments
 
 - `checkpoint_timestamp::Real = 0.0`: (optional) Epoch timestamp of previously written checkpoint file.
-- `checkpoint_freq::Real = 0.0`: (optional) Frequency with with checkpoint files are written; new checkpoint is written only if this many seconds has elapsed since previous checkpoint.
+- `checkpoint_freq::Real = 0.0`: (optional) Frequency with which checkpoint files are written; new checkpoint is written only if this many seconds have elapsed since previous checkpoint.
 - `start_timestamp::Real = 0.0`: (optional) Epoch timestamp of the start time of the simulation.
 - `runtime_limit::Real = Inf`: (optional) Maximum runtime for simulation in seconds; if after writing a new checkpoint file the next checkpoint file that would be written in the future exceeds the runtime limit then exit the simulation.
 - `error_code::Int = 13`: (optional) Error code used to exit simulation if the runtime limit is exceeded.
-- `kwargs...`: Additional keyword arguments containing the information that will stored in the checkpoint file; keyword arguments can point to arbitrary Julia objects.
+- `kwargs...`: Additional keyword arguments containing the information that will be stored in the checkpoint file; keyword arguments can point to arbitrary Julia objects.
 
 # Notes
 
@@ -365,7 +365,7 @@ end
 When a simulation is complete, this function renames the data folder the results
 were written to such that the directory name now begins with `"complete_"`, making it
 simpler to identify which simulations no longer need to be resumed if checkpointing
-is being used. This function also deletes the any checkpoint files written using
+is being used. This function also deletes any checkpoint files written using
 the [`write_jld2_checkpoint`](@ref) function if `delete_jld2_checkpoints = true`.
 An `ArgumentError` is thrown if the directory the data folder would be renamed to already exists,
 so that it is not overwritten.

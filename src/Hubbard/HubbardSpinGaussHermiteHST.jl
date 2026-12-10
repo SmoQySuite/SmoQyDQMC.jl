@@ -7,7 +7,7 @@ Note that the Hubbard interaction can be written in the spin channel as
 ```math
 U(\hat{n}_{\uparrow}-\tfrac{1}{2})(\hat{n}_{\downarrow}-\tfrac{1}{2})=-\tfrac{U}{2}(\hat{n}_{\uparrow}-\hat{n}_{\downarrow})^{2}+\tfrac{U}{4},
 ```
-different only by a constant energy offset ``U/4`` which does not matter.
+differing only by a constant energy offset ``U/4`` which does not matter.
 Therefore, we can perform a Gauss-Hermite Hubbard-Stratonovich transformation in the spin channel as
 ```math
 e^{-\Delta\tau\left[-\frac{U}{2}\right](\hat{n}_{\uparrow}-\hat{n}_{\downarrow})^{2}}

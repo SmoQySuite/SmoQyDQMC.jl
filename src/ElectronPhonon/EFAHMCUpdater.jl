@@ -11,7 +11,7 @@ for the phonon degrees of freedom.
 - `δ::E`: Time-step used in EFA-HMC update is jittered by an amount `Δt = Δt * (1 + δ*(2*rand(rng)-1))`.
 - `α::E`: Momentum persistence parameter `α ∈ [0.0, 1.0]`, with `α = 0.0` corresponding to full momentum refresh between EFA-HMC updates.
 - `p::Matrix{E}`: Conjugate momentum in HMC dynamics.
-- `x0::Matrix{E}`: For recording initial phonon fields are start of HMC update.
+- `x0::Matrix{E}`: For recording initial phonon fields at the start of HMC update.
 - `p0::Matrix{E}`: For recording initial momentum at beginning of HMC update.
 - `dSdx::Matrix{E}`: Stores the derivative of the action.
 - `Gup′::Matrix{T}`: Intermediate spin-up Green's function matrix during HMC trajectory.
@@ -73,7 +73,7 @@ end
 - `G::Matrix{T}`: Sample Green's function matrix.
 - `Nt::Int`: Number of time-steps used in EFA-HMC update.
 - `Δt::E = π/(2*Nt)`: Average step size used for HMC update.
-- `reg::E = 0.0`: Regularization of the masses of the phonon fourier modes used in the equations of motion. With `reg = 0` full fourier acceleration is applied, so that all fourier modes of a harmonic phonon mode evolve with the same frequency. Larger values interpolate towards standard HMC, with `reg = Inf` corresponding to standard HMC without fourier acceleration.
+- `reg::E = 0.0`: Regularization of the masses of the phonon Fourier modes used in the equations of motion. With `reg = 0` full Fourier acceleration is applied, so that all Fourier modes of a harmonic phonon mode evolve with the same frequency. Larger values interpolate towards standard HMC, with `reg = Inf` corresponding to standard HMC without Fourier acceleration.
 - `δ::E = 0.05`: Amount of jitter added to time-step used in EFA-HMC update.
 - `α::E = 0.0`: Momentum persistence parameter controlling how much of the momentum is refreshed between EFA-HMC updates.
 - `rng::AbstractRNG = Random.GLOBAL_RNG`: Random number generator used to initialize momentum.
@@ -149,6 +149,7 @@ is a boolean field indicating whether the proposed HMC update was accepted or re
 - `sgndetGup::H`: Sign of determinant of Green's function matrix for spin up.
 - `Gdn::Matrix{H}`: Green's function matrix for spin down.
 - `logdetGdn::R`: Log determinant of Green's function matrix for spin down.
+- `sgndetGdn::H`: Sign of determinant of Green's function matrix for spin down.
 - `electron_phonon_parameters::ElectronPhononParameters{T,R}`: Electron-phonon model parameters.
 - `hmc_updater::EFAHMCUpdater{T,R}`: EFA-HMC updater.
 
@@ -156,10 +157,10 @@ is a boolean field indicating whether the proposed HMC update was accepted or re
 
 - `fermion_path_integral_up::FermionPathIntegral{H}`: Fermion path integral for spin up.
 - `fermion_path_integral_dn::FermionPathIntegral{H}`: Fermion path integral for spin down.
-- `fermion_greens_calculator_up::FermionGreensCalculator{H,R}`: Fermion greens calculator for spin up.
-- `fermion_greens_calculator_dn::FermionGreensCalculator{H,R}`: Fermion greens calculator for spin down.
-- `fermion_greens_calculator_up_alt::FermionGreensCalculator{H,R}`: Alternative fermion greens calculator for spin up.
-- `fermion_greens_calculator_dn_alt::FermionGreensCalculator{H,R}`: Alternative fermion greens calculator for spin down.
+- `fermion_greens_calculator_up::FermionGreensCalculator{H,R}`: Fermion Green's function calculator for spin up.
+- `fermion_greens_calculator_dn::FermionGreensCalculator{H,R}`: Fermion Green's function calculator for spin down.
+- `fermion_greens_calculator_up_alt::FermionGreensCalculator{H,R}`: Alternative fermion Green's function calculator for spin up.
+- `fermion_greens_calculator_dn_alt::FermionGreensCalculator{H,R}`: Alternative fermion Green's function calculator for spin down.
 - `Bup::Vector{P}`: Spin up propagators.
 - `Bdn::Vector{P}`: Spin down propagators.
 - `δG::R`: Numerical error in Green's function corrected by numerical stabilization.
@@ -549,8 +550,8 @@ is a boolean field indicating whether the proposed HMC update was accepted or re
 # Keyword Arguments
 
 - `fermion_path_integral::FermionPathIntegral{H}`: Fermion path integral.
-- `fermion_greens_calculator::FermionGreensCalculator{H,R}`: Fermion greens calculator.
-- `fermion_greens_calculator_alt::FermionGreensCalculator{H,R}`: Alternative fermion greens calculator.
+- `fermion_greens_calculator::FermionGreensCalculator{H,R}`: Fermion Green's function calculator.
+- `fermion_greens_calculator_alt::FermionGreensCalculator{H,R}`: Alternative fermion Green's function calculator.
 - `B::Vector{P}`: Propagators, which are the same for both spin species.
 - `δG::R`: Numerical error in Green's function corrected by numerical stabilization.
 - `δθ::R`: Numerical error in the phase of the determinant of the Green's function matrix corrected by numerical stabilization.

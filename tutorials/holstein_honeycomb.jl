@@ -150,7 +150,7 @@ function run_simulation(;
     ## Add the third nearest-neighbor bond in a honeycomb lattice to the model.
     bond_3_id = add_bond!(model_geometry, bond_3)
 
-# Next we specify the Honeycomb tight-binding term in our Hamiltonian with the [`TightBindingModel`](@ref) type.
+# Next we specify the honeycomb tight-binding term in our Hamiltonian with the [`TightBindingModel`](@ref) type.
 
     ## Set nearest-neighbor hopping amplitude to unity,
     ## setting the energy scale in the model.
@@ -173,7 +173,7 @@ function run_simulation(;
         tight_binding_model = tight_binding_model
     )
 
-# Then we need to define and add two types of phonon modes to the model, one for each orbital in the Honeycomb unit cell,
+# Then we need to define and add two types of phonon modes to the model, one for each orbital in the honeycomb unit cell,
 # using the [`PhononMode`](@ref) type and [`add_phonon_mode!`](@ref) function.
 
     ## Define a dispersionless electron-phonon mode to live on the first sublattice.
@@ -421,7 +421,7 @@ function run_simulation(;
     ## Initialize FermionGreensCalculator type.
     fermion_greens_calculator = dqmcf.FermionGreensCalculator(B, β, Δτ, n_stab)
 
-    ## Initialize alternate fermion greens calculator required for performing EFA-HMC, reflection and swap updates below. 
+    ## Initialize alternate fermion Green's function calculator required for performing EFA-HMC, reflection and swap updates below. 
     fermion_greens_calculator_alt = dqmcf.FermionGreensCalculator(fermion_greens_calculator)
 
     ## Allocate equal-time electron Green's function matrix.

@@ -5,7 +5,7 @@ CurrentModule = SmoQyDQMC
 # SmoQyDQMC
 
 Documentation for [SmoQyDQMC.jl](https://github.com/SmoQySuite/SmoQyDQMC.jl).
-This package implements the determinant quantum Monte Carlo (DQMC) method for Hubbard,
+This package implements the determinant quantum Monte Carlo (DQMC) method for Hubbard
 and electron-phonon interactions, including both Holstein and Su-Schrieffer-Heeger (SSH) style
 electron-phonon coupling.
 
@@ -17,7 +17,7 @@ and the Simons Foundation under a [Scientific Software Research Faculty award](h
 
 ## Installation
 
-To install the [SmoQyDQMC.jl](https://github.com/SmoQySuite/SmoQyDQMC.jl),
+To install [SmoQyDQMC.jl](https://github.com/SmoQySuite/SmoQyDQMC.jl),
 simply open the Julia REPL and run the commands
 ```
 julia> ]
@@ -45,7 +45,7 @@ pkg> add SmoQyDQMC
 
 ## Publication List
 
-This sections lists of some of the publications that report results generated
+This section lists some of the publications that report results generated
 using the [SmoQyDQMC.jl](https://github.com/SmoQySuite/SmoQyDQMC.jl) package.
 
 ```@bibliography
@@ -58,17 +58,17 @@ This section reviews some notable package dependencies.
 
 ### Re-exported Packages
 
-The [SmoQyDQMC.jl](https://github.com/SmoQySuite/SmoQyDQMC.jl) re-exports certain packages using
+The [SmoQyDQMC.jl](https://github.com/SmoQySuite/SmoQyDQMC.jl) package re-exports certain packages using
 the [`Reexport.jl`](https://github.com/simonster/Reexport.jl.git) package in order to simplify the installation process.
 
-- [`LatticeUtilties.jl`](https://github.com/SmoQySuite/LatticeUtilities.jl.git): Used to represent arbitrary lattice geometries.
+- [`LatticeUtilities.jl`](https://github.com/SmoQySuite/LatticeUtilities.jl.git): Used to represent arbitrary lattice geometries.
 - [`JDQMCFramework.jl`](https://github.com/SmoQySuite/JDQMCFramework.jl.git): Implements and exports the basic framework for running a DQMC simulation.
 - [`JDQMCMeasurements.jl`](https://github.com/SmoQySuite/JDQMCMeasurements.jl.git): Implements various global, local and correlation measurements for a DQMC simulation.
-- [`MuTuner.jl`](https://github.com/cohensbw/MuTuner.jl.git): Impelments and exports an algorithm for tuning the chemical potential to achieve a target density in grand canonical Monte Carlo simulations.
+- [`MuTuner.jl`](https://github.com/cohensbw/MuTuner.jl.git): Implements and exports an algorithm for tuning the chemical potential to achieve a target density in grand canonical Monte Carlo simulations.
 
 ### External Dependencies
 
-- [`StableLinearAlgebra.jl`](https://github.com/SmoQySuite/StableLinearAlgebra.jl.git): Implements optimized numerical stabilizaiton methods required by DQMC simulations.
+- [`StableLinearAlgebra.jl`](https://github.com/SmoQySuite/StableLinearAlgebra.jl.git): Implements optimized numerical stabilization methods required by DQMC simulations.
 - [`Checkerboard.jl`](https://github.com/SmoQySuite/Checkerboard.jl.git): Implements and exports the checkerboard method for approximating exponentiated hopping matrices by a sparse matrix.
 - [`JLD2.jl`](https://github.com/JuliaIO/JLD2.jl.git): Package used to write data to binary files in an HDF5 compatible format. It is also recommended this package be used at the scripting level to implement checkpointing in a simulation.
 
@@ -91,4 +91,4 @@ If you found this library to be useful in the course of academic work, please co
 
 ## Contact Us
 
-For question and comments regarding this package, please email either Dr. Benjamin Cohen-Stead at [bcohenst@utk.edu](mailto:bcohenst@utk.edu) or Professor Steven Johnston at [sjohn145@utk.edu](mailto:sjohn145@utk.edu).
+For questions and comments regarding this package, please email either Dr. Benjamin Cohen-Stead at [bcohenst@utk.edu](mailto:bcohenst@utk.edu) or Professor Steven Johnston at [sjohn145@utk.edu](mailto:sjohn145@utk.edu).

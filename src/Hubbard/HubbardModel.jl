@@ -1,7 +1,7 @@
 @doc raw"""
     HubbardModel{T<:AbstractFloat}
 
-A type to represent a, in general, multi-orbital Hubbard model.
+A type to represent a (generally multi-orbital) Hubbard model.
 
 If the type field `ph_sym_form = false`, then the particle-hole asymmetric form for the Hubbard interaction
 ```math

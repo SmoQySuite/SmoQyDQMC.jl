@@ -27,7 +27,7 @@ This method returns a tuple of the following variables:
 ```
 where `updated = true` if `n_stab` was changed (either decremented or incremented).
 If `active = false`, then this function simply warns when a numerical instability is encountered,
-and does not actual update/decrement `n_stab`.
+and does not actually update/decrement `n_stab`.
 """
 function update_stabilization_frequency!(
     # ARGUMENTS
@@ -151,7 +151,7 @@ This method returns a tuple of the following variables:
 ```
 where `updated = true` if `n_stab` was changed (either decremented or incremented).
 If `active = false`, then this function simply warns when a numerical instability is encountered,
-and does not actual update/decrement `n_stab`.
+and does not actually update/decrement `n_stab`.
 """
 function update_stabilization_frequency!(
     # ARGUMENTS

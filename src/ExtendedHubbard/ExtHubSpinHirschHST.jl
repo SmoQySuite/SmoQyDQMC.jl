@@ -1,7 +1,7 @@
 @doc raw"""
     ExtHubSpinHirschHST{T,R} <: AbstractAsymHST{T,R}
 
-This type represents a Hirsch style Hubbard-Stratonovich (HS) transformation used to decouple
+This type represents a Hirsch-style Hubbard-Stratonovich (HS) transformation used to decouple
 an extended Hubbard interaction, where the introduced HS fields can take on the values
 ``s = \pm 1``. The decomposition is done using the spin-channel. Here the extended Hubbard
 interaction is expressed as

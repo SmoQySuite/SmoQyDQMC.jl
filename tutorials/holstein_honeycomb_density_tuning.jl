@@ -9,7 +9,7 @@
 # ## Import Packages
 # Compared to the previous [2c) Honeycomb Holstein Model with Checkpointing](@ref) tutorial,
 # we now need to import the [MuTuner.jl](https://github.com/cohensbw/MuTuner.jl.git)
-# package, which is reexported by [SmoQyDQMC.jl](https://github.com/SmoQySuite/SmoQyDQMC.jl.git)
+# package, which is re-exported by [SmoQyDQMC.jl](https://github.com/SmoQySuite/SmoQyDQMC.jl.git)
 
 using SmoQyDQMC
 import SmoQyDQMC.LatticeUtilities as lu
@@ -438,7 +438,7 @@ function run_simulation(
     ## Initialize FermionGreensCalculator type.
     fermion_greens_calculator = dqmcf.FermionGreensCalculator(B, β, Δτ, n_stab)
 
-    ## Initialize alternate fermion greens calculator required for performing EFA-HMC, reflection and swap updates below. 
+    ## Initialize alternate fermion Green's function calculator required for performing EFA-HMC, reflection and swap updates below. 
     fermion_greens_calculator_alt = dqmcf.FermionGreensCalculator(fermion_greens_calculator)
 
     ## Allocate equal-time electron Green's function matrix.
