@@ -14,3 +14,4 @@ example_scripts/*/
 *.h5
 /examples/*/
 /tutorials/*/
+docs/src/news.md

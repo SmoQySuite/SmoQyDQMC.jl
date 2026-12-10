@@ -66,6 +66,10 @@ function build_examples(example_sources, destdir)
     end
 end
 
+# Copy the release notes in NEWS.md into the documentation source directory, so that
+# the Release Notes page is always generated from NEWS.md and never edited by hand
+cp(pkgdir(SmoQyDQMC, "NEWS.md"), joinpath(@__DIR__, "src", "news.md"); force = true)
+
 # initialize bibliography
 bib = CitationBibliography(
     joinpath(@__DIR__, "src", "references.bib");
@@ -117,6 +121,7 @@ makedocs(;
         "API" => "api.md",
         "Tutorials" => tutorial_mds,
         "Examples" => example_mds,
+        "Release Notes" => "news.md",
     ],
 )
 
