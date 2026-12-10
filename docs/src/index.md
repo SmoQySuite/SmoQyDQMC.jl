@@ -77,15 +77,26 @@ the [`Reexport.jl`](https://github.com/simonster/Reexport.jl.git) package in ord
 If you found this library to be useful in the course of academic work, please consider citing us:
 
 ```bibtex
-@Article{SmoQyDQMC.jl,
-	title={{SmoQyDQMC.jl: A flexible implementation of determinant quantum Monte Carlo for Hubbard and electron-phonon interactions}},
-	author={Benjamin Cohen-Stead and Sohan Malkaruge Costa and James Neuhaus and Andy Tanjaroon Ly and Yutan Zhang and Richard Scalettar and Kipton Barros and Steven Johnston},
-	journal={SciPost Phys. Codebases},
-	pages={29},
-	year={2024},
-	publisher={SciPost},
-	doi={10.21468/SciPostPhysCodeb.29},
-	url={https://scipost.org/10.21468/SciPostPhysCodeb.29},
+@article{SciPostPhysCodeb.29-v2.0,
+	title = {SmoQyDQMC.jl: A flexible implementation of determinant quantum Monte Carlo for Hubbard and electron-phonon interactions (version 2.0 release)},
+	pages = {29-v2.0},
+	author = {Cohen-Stead, Benjamin and Agarwal, Shruti and Costa, Sohan Malkaruge and Neuhaus, James and Ly, Andy Tanjaroon and Zhang, Yutan and Scalettar, Richard and Barros, Kipton and Johnston, Steven},
+	journal = {SciPost Phys. Codebases},
+	year = {2026},
+	publisher = {SciPost},
+	doi = {10.21468/SciPostPhysCodeb.29-v2.0},
+	url = {https://scipost.org/10.21468/SciPostPhysCodeb.29-v2.0}
+}
+
+@article{SciPostPhysCodeb.29-r2.0,
+	title = {Codebase release r2.0 for SmoQyDQMC.jl},
+	pages = {29-r2.0},
+	author = {Cohen-Stead, Benjamin and Agarwal, Shruti and Costa, Sohan Malkaruge and Neuhaus, James and Ly, Andy Tanjaroon and Zhang, Yutan and Scalettar, Richard and Barros, Kipton and Johnston, Steven},
+	journal = {SciPost Phys. Codebases},
+	year = {2026},
+	publisher = {SciPost},
+	doi = {10.21468/SciPostPhysCodeb.29-r2.0},
+	url = {https://scipost.org/10.21468/SciPostPhysCodeb.29-r2.0}
 }
 ```
 
