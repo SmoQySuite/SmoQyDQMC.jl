@@ -1,4 +1,4 @@
-@testitem "Global and local density measurements agree with exact diagonalization" setup=[TwoOrbitalChain] begin
+@testitem "Global and local density measurements agree with exact diagonalization" tags=[:unit] setup=[TwoOrbitalChain] begin
 
     # non-interacting spin-up and spin-down electrons with different chemical potentials
     model_geometry, tbm_up, tbp_up = two_orbital_chain(μ = 0.3, rng = Xoshiro(1))
@@ -73,7 +73,7 @@
     end
 end
 
-@testitem "Global measurements are weighted by the sign" setup=[TwoOrbitalChain] begin
+@testitem "Global measurements are weighted by the sign" tags=[:unit] setup=[TwoOrbitalChain] begin
 
     model_geometry, tbm, tbp = two_orbital_chain()
     β = 2.0
@@ -110,7 +110,7 @@ end
     @test global_measurements["density"] ≈ sgn * 2n
 end
 
-@testitem "Time-displaced fermion Green's functions are only calculated when needed" begin
+@testitem "Time-displaced fermion Green's functions are only calculated when needed" tags=[:unit] begin
 
     import SmoQyDQMC.LatticeUtilities as lu
     import SmoQyDQMC.JDQMCFramework as dqmcf
@@ -184,7 +184,7 @@ end
     @test !iszero(phonon_greens_phonon)
 end
 
-@testitem "make_measurements! requires the tight-binding parameters" begin
+@testitem "make_measurements! requires the tight-binding parameters" tags=[:errors] begin
 
     import SmoQyDQMC.LatticeUtilities as lu
     import SmoQyDQMC.JDQMCFramework as dqmcf

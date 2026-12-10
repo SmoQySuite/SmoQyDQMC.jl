@@ -74,7 +74,7 @@
     end
 end
 
-@testitem "Function of measurements matches the jackknife" setup=[ComputeMeasurementsSetup] begin
+@testitem "Function of measurements matches the jackknife" tags=[:unit] setup=[ComputeMeasurementsSetup] begin
 
     datafolder, data = write_bin_files()
     s = concatenate_bins(data, 4, bins -> bins.sgn)
@@ -124,7 +124,7 @@ end
     @test C ≈ mean(s)
 end
 
-@testitem "Function of measurements rejects invalid arguments" setup=[ComputeMeasurementsSetup] begin
+@testitem "Functions of measurements and correlation ratios reject invalid arguments" tags=[:errors] setup=[ComputeMeasurementsSetup] begin
 
     datafolder, data = write_bin_files()
     correlation = (name = "density", type = "TIME-DISPLACED", id_pair = (2, 1), K = (2,), l = 3)
@@ -143,9 +143,16 @@ end
 
     # a number of bins that does not divide the 4 data bins
     @test_throws ArgumentError compute_function_of_correlations(f = x -> x, datafolder = datafolder, correlations = [correlation], num_bins = 3)
+
+    # a correlation ratio for an ID pair that was not measured
+    @test_throws ArgumentError compute_correlation_ratio(
+        datafolder = datafolder, correlation = "density", type = "time-displaced",
+        id_pairs = [(1, 1)], id_pair_coefficients = [1.0],
+        q_point = (0,), q_neighbors = [(1,), (2,)]
+    )
 end
 
-@testitem "Correlation ratios match the jackknife" setup=[ComputeMeasurementsSetup] begin
+@testitem "Correlation ratios match the jackknife" tags=[:unit] setup=[ComputeMeasurementsSetup] begin
 
     datafolder, data = write_bin_files()
 
@@ -174,16 +181,9 @@ end
     expected_R, expected_ΔR = jackknife_reference((Sq, Sq0, Sq2) -> 1 - (Sq0 + Sq2) / 2 / Sq, Sq, Sq0, Sq2)
     @test R ≈ expected_R
     @test ΔR ≈ expected_ΔR
-
-    # an ID pair that was not measured
-    @test_throws ArgumentError compute_correlation_ratio(
-        datafolder = datafolder, correlation = "density", type = "time-displaced",
-        id_pairs = [(1, 1)], id_pair_coefficients = [1.0],
-        q_point = (0,), q_neighbors = [(1,), (2,)]
-    )
 end
 
-@testitem "MPI function of measurements returns the result on the root process" setup=[ComputeMeasurementsSetup] begin
+@testitem "MPI function of measurements returns the result on the root process" tags=[:unit] setup=[ComputeMeasurementsSetup] begin
 
     using MPI
     MPI.Initialized() || MPI.Init()

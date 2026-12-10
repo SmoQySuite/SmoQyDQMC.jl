@@ -1,4 +1,4 @@
-@testitem "Honeycomb Holstein with Density Tuning" begin
+@testitem "Honeycomb Holstein with Density Tuning" tags=[:tutorials] begin
 
     include("../../tutorials/holstein_honeycomb_density_tuning.jl")
     MPI.Init()

@@ -1,4 +1,4 @@
-@testitem "Square Hubbard with Density Tuning Tutorial" begin
+@testitem "Square Hubbard with Density Tuning Tutorial" tags=[:tutorials] begin
 
     include("../../tutorials/hubbard_square_density_tuning.jl")
 

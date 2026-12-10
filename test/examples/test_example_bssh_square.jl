@@ -1,4 +1,4 @@
-@testitem "Bond SSH Square Example" begin
+@testitem "Bond SSH Square Example" tags=[:examples] begin
 
     include("../../examples/bssh_square.jl")
     MPI.Init()

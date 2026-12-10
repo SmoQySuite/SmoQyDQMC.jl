@@ -1,4 +1,4 @@
-@testitem "Optical SSH Honeycomb Example" begin
+@testitem "Optical SSH Honeycomb Example" tags=[:examples] begin
 
     include("../../examples/ossh_honeycomb.jl")
     MPI.Init()

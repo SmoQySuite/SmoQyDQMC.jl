@@ -82,7 +82,7 @@
     merged_bin_file(simulation_info) = joinpath(simulation_info.datafolder, "bins", "bins_pID-$(simulation_info.pID).h5")
 end
 
-@testitem "Write and merge binned measurements" setup=[TwoOrbitalChain, WriteMeasurementsSetup] begin
+@testitem "Write and merge binned measurements" tags=[:unit] setup=[TwoOrbitalChain, WriteMeasurementsSetup] begin
 
     # write two bins of two measurements each, where the measurements accumulated in each bin
     # are random values, and check the merged bin file against the expected normalized values
@@ -195,7 +195,7 @@ end
     check_write_and_merge(false)
 end
 
-@testitem "Write and merge bins with invalid or unusual input" setup=[TwoOrbitalChain, WriteMeasurementsSetup] begin
+@testitem "Writing and merging bins rejects invalid input" tags=[:errors] setup=[TwoOrbitalChain, WriteMeasurementsSetup] begin
 
     # a missing or zero measurement number is rejected
     Δτ = 0.1
@@ -208,6 +208,12 @@ end
 
     # merging bins before any are written is rejected
     @test_throws ArgumentError merge_bins(simulation_info)
+end
+
+@testitem "Bins that are not numbered from 1 can be merged" tags=[:unit] setup=[TwoOrbitalChain, WriteMeasurementsSetup] begin
+
+    Δτ = 0.1
+    model_geometry, tbm, simulation_info, measurement_container = write_measurements_setup(write_bins_concurrent = false, Δτ = Δτ)
 
     # bins numbered from 3 can be merged, as every bin file records the system info
     bin_size = 1

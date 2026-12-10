@@ -23,7 +23,7 @@
     phonon_index(mode, cell, Ncells) = Ncells * (mode - 1) + cell
 end
 
-@testitem "ElectronPhononModel input validation" setup=[ElectronPhononSetup] begin
+@testitem "ElectronPhononModel input validation" tags=[:errors] setup=[ElectronPhononSetup] begin
 
     model_geometry = chain(4, 1)
     bond = lu.Bond(orbitals = (1,1), displacement = [1])
@@ -83,7 +83,7 @@ end
     @test isempty(epm.ssh_couplings_up)
 end
 
-@testitem "Phonon dispersion couples the correct phonon modes" setup=[ElectronPhononSetup] begin
+@testitem "Phonon dispersion couples the correct phonon modes" tags=[:unit] setup=[ElectronPhononSetup] begin
 
     # two phonon modes per unit cell, where mode 1 in cell u is coupled to mode 2 in cell u+1
     L = 3
@@ -131,7 +131,7 @@ end
     @test measure_dispersion_energy(epp, 1) ≈ S_disp / (Δτ * Lτ * L)
 end
 
-@testitem "Holstein bosonic action only includes finite-mass phonon modes" setup=[ElectronPhononSetup] begin
+@testitem "Holstein bosonic action only includes finite-mass phonon modes" tags=[:unit] setup=[ElectronPhononSetup] begin
 
     # Two orbitals per unit cell. Phonon mode 1 has a finite mass and couples to both orbitals,
     # while phonon mode 2 is frozen (infinite mass) and couples to orbital 1.
@@ -184,7 +184,7 @@ end
     @test dSdx_code ≈ dSdx
 end
 
-@testitem "bosonic_action_derivative! matches finite differences" setup=[ElectronPhononSetup] begin
+@testitem "bosonic_action_derivative! matches finite differences" tags=[:unit] setup=[ElectronPhononSetup] begin
 
     # two phonon modes with finite masses, anharmonic terms, a dispersion and Holstein couplings
     L = 3
@@ -227,7 +227,7 @@ end
     @test dSdx ≈ dSdx_fd rtol = 1e-6
 end
 
-@testitem "Electron-phonon contributions to the fermion path integral" setup=[ElectronPhononSetup] begin
+@testitem "Electron-phonon contributions to the fermion path integral" tags=[:unit] setup=[ElectronPhononSetup] begin
 
     # One phonon mode with spin-dependent Holstein couplings and a spin-symmetric SSH coupling.
     L = 4
@@ -349,7 +349,7 @@ end
     end
 end
 
-@testitem "fermionic_action_derivative! matches finite differences" setup=[HolsteinSSHChain] begin
+@testitem "fermionic_action_derivative! matches finite differences" tags=[:unit] setup=[HolsteinSSHChain] begin
 
     tbp, epp = holstein_ssh_chain()
 
@@ -366,7 +366,7 @@ end
     @test error < 2e-3 * scale
 end
 
-@testitem "ExactFourierAccelerator evolves harmonic phonons exactly" setup=[ElectronPhononSetup] begin
+@testitem "ExactFourierAccelerator evolves harmonic phonons exactly" tags=[:unit] setup=[ElectronPhononSetup] begin
 
     # Two phonon modes, the first with zero bare frequency, which is allowed.
     L = 4
@@ -420,7 +420,7 @@ end
     @test efa_both.η == 0.0
 end
 
-@testitem "Dispersion between frozen phonon modes gives a finite bosonic action" setup=[ElectronPhononSetup] begin
+@testitem "Dispersion between frozen phonon modes gives a finite bosonic action" tags=[:unit] setup=[ElectronPhononSetup] begin
 
     model_geometry = chain(3, 1)
     bond = lu.Bond(orbitals = (1,1), displacement = [1])
@@ -440,7 +440,7 @@ end
     @test SmoQyDQMC.bosonic_action(epp) == 0.0
 end
 
-@testitem "EFA-HMC updates keep the state consistent (one spin species)" setup=[HolsteinSSHChain] begin
+@testitem "EFA-HMC updates keep the state consistent (one spin species)" tags=[:unit] setup=[HolsteinSSHChain] begin
 
     # symmetric checkerboard propagators
     tbp, epp = holstein_ssh_chain()
@@ -475,7 +475,7 @@ end
     @test logdetG ≈ fresh.logdetG
 end
 
-@testitem "EFA-HMC updates keep the state consistent (two spin species)" setup=[HolsteinSSHChain] begin
+@testitem "EFA-HMC updates keep the state consistent (two spin species)" tags=[:unit] setup=[HolsteinSSHChain] begin
 
     # asymmetric dense propagators
     tbp, epp = holstein_ssh_chain()
@@ -566,7 +566,7 @@ end
     end
 end
 
-@testitem "Phonon updates reject phonon modes that cannot be updated" setup=[SingleCellPhonons] begin
+@testitem "Phonon updates reject phonon modes that cannot be updated" tags=[:errors] setup=[SingleCellPhonons] begin
 
     # phonon mode 1 has a finite mass, while phonon mode 2 is frozen
     sim = single_cell_dqmc(M1 = 1.0, M2 = Inf)
@@ -588,8 +588,17 @@ end
     # a reflection update needs at least one phonon type with finite mass, and valid phonon types
     @test_throws ArgumentError reflection_update!(G, logdetG, sgndetG, epp; kwargs..., phonon_types = [2])
     @test_throws ArgumentError reflection_update!(G, logdetG, sgndetG, epp; kwargs..., phonon_types = [3])
+end
 
-    # valid reflection and radial updates only change the phonon fields of the phonon mode with finite mass
+@testitem "Reflection and radial updates leave frozen phonon modes unchanged" tags=[:unit] setup=[SingleCellPhonons] begin
+
+    # phonon mode 1 has a finite mass, while phonon mode 2 is frozen
+    sim = single_cell_dqmc(M1 = 1.0, M2 = Inf)
+    (; epp, fpi, B, fgc, fgc_alt, G, logdetG, sgndetG) = sim
+    rng = Xoshiro(3)
+    kwargs = (fermion_path_integral = fpi, fermion_greens_calculator = fgc, fermion_greens_calculator_alt = fgc_alt, B = B, rng = rng)
+
+    # reflection and radial updates only change the phonon fields of the phonon mode with finite mass
     function valid_updates!(G, logdetG, sgndetG, epp, kwargs, N_updates)
         for update in 1:N_updates
             (_, logdetG, sgndetG) = reflection_update!(G, logdetG, sgndetG, epp; kwargs...)
@@ -602,7 +611,7 @@ end
     @test all(iszero, epp.x[2,:])
 end
 
-@testitem "Swap updates work with a single unit cell" setup=[SingleCellPhonons] begin
+@testitem "Swap updates work with a single unit cell" tags=[:unit] setup=[SingleCellPhonons] begin
 
     # both phonon modes have finite mass, so they can be swapped with each other,
     # but not with themselves, as there is only one unit cell
@@ -624,7 +633,7 @@ end
     @test isfinite(logdetG)
 end
 
-@testitem "Reflection, swap and radial updates keep the state consistent (one spin species)" setup=[HolsteinSSHChain] begin
+@testitem "Reflection, swap and radial updates keep the state consistent (one spin species)" tags=[:unit] setup=[HolsteinSSHChain] begin
 
     # symmetric checkerboard propagators
     tbp, epp = holstein_ssh_chain()
@@ -658,7 +667,7 @@ end
     @test logdetG ≈ fresh.logdetG
 end
 
-@testitem "Reflection, swap and radial updates keep the state consistent (two spin species)" setup=[HolsteinSSHChain] begin
+@testitem "Reflection, swap and radial updates keep the state consistent (two spin species)" tags=[:unit] setup=[HolsteinSSHChain] begin
 
     # asymmetric dense propagators
     tbp, epp = holstein_ssh_chain()
@@ -714,7 +723,7 @@ end
     @test logdetGdn ≈ fresh.logdetG
 end
 
-@testitem "Updates of phonon modes that do not couple to the electrons leave the Green's function unchanged" setup=[SingleCellPhonons] begin
+@testitem "Updates of phonon modes that do not couple to the electrons leave the Green's function unchanged" tags=[:unit] setup=[SingleCellPhonons] begin
 
     # two unit cells, where phonon mode 2 has a finite mass but does not couple to the electrons
     sim = single_cell_dqmc(M1 = 1.0, M2 = 1.0, couple_mode_2 = false, L = 2)
@@ -819,7 +828,7 @@ end
     end
 end
 
-@testitem "Phonon energy measurements are consistent with the bosonic action" setup=[ElectronPhononMeasurementChain] begin
+@testitem "Phonon energy measurements are consistent with the bosonic action" tags=[:unit] setup=[ElectronPhononMeasurementChain] begin
 
     tbp, epp = electron_phonon_measurement_chain()
     (; x, Δτ) = epp
@@ -858,7 +867,7 @@ end
     end
 end
 
-@testitem "Holstein energy measurement" setup=[ElectronPhononMeasurementChain] begin
+@testitem "Holstein energy measurement" tags=[:unit] setup=[ElectronPhononMeasurementChain] begin
 
     tbp, epp = electron_phonon_measurement_chain()
     (; x, Δτ) = epp
@@ -909,7 +918,7 @@ end
     @test !iszero(imag(expected_1))
 end
 
-@testitem "SSH energy measurement" setup=[ElectronPhononMeasurementChain] begin
+@testitem "SSH energy measurement" tags=[:unit] setup=[ElectronPhononMeasurementChain] begin
 
     tbp, epp = electron_phonon_measurement_chain()
     (; x) = epp

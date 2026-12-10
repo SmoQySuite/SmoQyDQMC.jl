@@ -1,4 +1,4 @@
-@testitem "HubbardModel input validation" setup=[HSTSetup] begin
+@testitem "HubbardModel input validation" tags=[:errors] setup=[HSTSetup] begin
 
     # U_mean and U_std must have one entry per orbital in U_orbital
     @test_throws ArgumentError HubbardModel(ph_sym_form = true, U_orbital = [1], U_mean = [4.0, 2.0])
@@ -12,6 +12,11 @@
     model_geometry, _, _ = square_lattice()
     hubbard_model = HubbardModel(ph_sym_form = true, U_orbital = [2], U_mean = [4.0])
     @test_throws ArgumentError HubbardParameters(hubbard_model = hubbard_model, model_geometry = model_geometry, rng = Xoshiro(1))
+end
+
+@testitem "HubbardParameters puts the interaction on every site" tags=[:unit] setup=[HSTSetup] begin
+
+    model_geometry, _, _ = square_lattice()
 
     # a valid model puts the Hubbard interaction on every site of the 4×4 lattice
     hubbard_model = HubbardModel(ph_sym_form = true, U_orbital = [1], U_mean = [4.0])
@@ -116,7 +121,7 @@ end
     end
 end
 
-@testitem "HubbardDensityHirschHST updates keep the state consistent (one spin species)" setup=[HSTSetup, HubbardConsistency, UpdateRounds] begin
+@testitem "HubbardDensityHirschHST updates keep the state consistent (one spin species)" tags=[:unit] setup=[HSTSetup, HubbardConsistency, UpdateRounds] begin
 
     rng = Xoshiro(1)
     model_geometry, bond_x, bond_y = square_lattice()
@@ -127,7 +132,7 @@ end
     check_state_one_spin(sim, logdetG, model_geometry, bond_x, bond_y, hubbard, hst)
 end
 
-@testitem "HubbardDensityGaussHermiteHST updates keep the state consistent (one spin species)" setup=[HSTSetup, HubbardConsistency, UpdateRounds] begin
+@testitem "HubbardDensityGaussHermiteHST updates keep the state consistent (one spin species)" tags=[:unit] setup=[HSTSetup, HubbardConsistency, UpdateRounds] begin
 
     rng = Xoshiro(1)
     model_geometry, bond_x, bond_y = square_lattice()
@@ -138,7 +143,7 @@ end
     check_state_one_spin(sim, logdetG, model_geometry, bond_x, bond_y, hubbard, hst)
 end
 
-@testitem "HubbardDensityHirschHST updates keep the state consistent (two spin species)" setup=[HSTSetup, HubbardConsistency, UpdateRounds] begin
+@testitem "HubbardDensityHirschHST updates keep the state consistent (two spin species)" tags=[:unit] setup=[HSTSetup, HubbardConsistency, UpdateRounds] begin
 
     rng = Xoshiro(1)
     model_geometry, bond_x, bond_y = square_lattice()
@@ -149,7 +154,7 @@ end
     check_state_two_spin(sim, logdetGup, logdetGdn, model_geometry, bond_x, bond_y, hubbard, hst)
 end
 
-@testitem "HubbardDensityGaussHermiteHST updates keep the state consistent (two spin species)" setup=[HSTSetup, HubbardConsistency, UpdateRounds] begin
+@testitem "HubbardDensityGaussHermiteHST updates keep the state consistent (two spin species)" tags=[:unit] setup=[HSTSetup, HubbardConsistency, UpdateRounds] begin
 
     rng = Xoshiro(1)
     model_geometry, bond_x, bond_y = square_lattice()
@@ -160,7 +165,7 @@ end
     check_state_two_spin(sim, logdetGup, logdetGdn, model_geometry, bond_x, bond_y, hubbard, hst)
 end
 
-@testitem "HubbardSpinHirschHST updates keep the state consistent" setup=[HSTSetup, HubbardConsistency, UpdateRounds] begin
+@testitem "HubbardSpinHirschHST updates keep the state consistent" tags=[:unit] setup=[HSTSetup, HubbardConsistency, UpdateRounds] begin
 
     rng = Xoshiro(1)
     model_geometry, bond_x, bond_y = square_lattice()
@@ -171,7 +176,7 @@ end
     check_state_two_spin(sim, logdetGup, logdetGdn, model_geometry, bond_x, bond_y, hubbard, hst)
 end
 
-@testitem "HubbardSpinGaussHermiteHST updates keep the state consistent" setup=[HSTSetup, HubbardConsistency, UpdateRounds] begin
+@testitem "HubbardSpinGaussHermiteHST updates keep the state consistent" tags=[:unit] setup=[HSTSetup, HubbardConsistency, UpdateRounds] begin
 
     rng = Xoshiro(1)
     model_geometry, bond_x, bond_y = square_lattice()

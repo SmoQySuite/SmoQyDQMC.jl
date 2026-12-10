@@ -80,7 +80,7 @@
     end
 end
 
-@testitem "local_updates! with one spin-symmetric HST" setup=[HSTSetup] begin
+@testitem "local_updates! with one spin-symmetric HST" tags=[:unit] setup=[HSTSetup] begin
 
     rng = Xoshiro(1)
     model_geometry, bond_x, bond_y = square_lattice()
@@ -109,7 +109,7 @@ end
     @test 0 < δG < 1e-6
 end
 
-@testitem "local_updates! with a tuple of spin-symmetric HSTs" setup=[HSTSetup] begin
+@testitem "local_updates! with a tuple of spin-symmetric HSTs" tags=[:unit] setup=[HSTSetup] begin
 
     rng = Xoshiro(1)
     model_geometry, bond_x, bond_y = square_lattice()
@@ -132,18 +132,27 @@ end
     # One acceptance rate is returned for each HST, as a tuple.
     @test acceptance_rates isa NTuple{2, Float64}
     @test all(a -> 0 <= a <= 1, acceptance_rates)
+end
+
+@testitem "local_updates! rejects spin-asymmetric HSTs when one spin species is simulated" tags=[:errors] setup=[HSTSetup] begin
+
+    rng = Xoshiro(1)
+    model_geometry, bond_x, bond_y = square_lattice()
+    hubbard = hubbard_parameters(model_geometry, -4.0, rng)
+    density_hst = HubbardDensityHirschHST(β = β, Δτ = Δτ, hubbard_parameters = hubbard, rng = rng)
+    (; G, logdetG, sgndetG, fpi, fgc, B) = single_spin_dqmc(model_geometry, bond_x, bond_y, hubbard, density_hst, rng)
 
     # With only one spin species simulated, spin-asymmetric HSTs are not allowed.
     repulsive_hubbard = hubbard_parameters(model_geometry, 4.0, rng)
     spin_hst = HubbardSpinHirschHST(β = β, Δτ = Δτ, hubbard_parameters = repulsive_hubbard, rng = rng)
     @test_throws AssertionError local_updates!(
-        G, logdetG, sgndetG, (hst[1], spin_hst);
+        G, logdetG, sgndetG, (density_hst, spin_hst);
         fermion_path_integral = fpi, fermion_greens_calculator = fgc, B = B,
         δG = 0.0, δθ = 0.0, rng = rng
     )
 end
 
-@testitem "local_updates! with one spin-asymmetric HST" setup=[HSTSetup] begin
+@testitem "local_updates! with one spin-asymmetric HST" tags=[:unit] setup=[HSTSetup] begin
 
     rng = Xoshiro(1)
     model_geometry, bond_x, bond_y = square_lattice()
@@ -175,7 +184,7 @@ end
     @test 0 < δG < 1e-6
 end
 
-@testitem "local_updates! with a tuple of spin-asymmetric HSTs" setup=[HSTSetup] begin
+@testitem "local_updates! with a tuple of spin-asymmetric HSTs" tags=[:unit] setup=[HSTSetup] begin
 
     rng = Xoshiro(1)
     model_geometry, bond_x, bond_y = square_lattice()
@@ -202,7 +211,7 @@ end
     @test all(a -> 0 <= a <= 1, acceptance_rates)
 end
 
-@testitem "local_updates! keeps G correct for every propagator type (one spin species)" setup=[HSTSetup] begin
+@testitem "local_updates! keeps G correct for every propagator type (one spin species)" tags=[:unit] setup=[HSTSetup] begin
 
     # The Green's function is recalculated from scratch at the end of every sweep, so a mistake
     # in how G is propagated or wrapped during the sweep shows up as a large error δG corrected
@@ -239,7 +248,7 @@ end
     check_two_sweeps(symmetric = true,  checkerboard = true)
 end
 
-@testitem "local_updates! keeps G correct for every propagator type (two spin species)" setup=[HSTSetup] begin
+@testitem "local_updates! keeps G correct for every propagator type (two spin species)" tags=[:unit] setup=[HSTSetup] begin
 
     # Same as the one spin species test, using a spin-channel HST.
     function check_two_sweeps(; symmetric, checkerboard)
@@ -276,7 +285,7 @@ end
     check_two_sweeps(symmetric = true,  checkerboard = true)
 end
 
-@testitem "reflection_update! and swap_update! with one spin-symmetric HST" setup=[HSTSetup] begin
+@testitem "reflection_update! and swap_update! with one spin-symmetric HST" tags=[:unit] setup=[HSTSetup] begin
 
     rng = Xoshiro(1)
     model_geometry, bond_x, bond_y = square_lattice()
@@ -301,7 +310,7 @@ end
     @test isfinite(logdetG)
 end
 
-@testitem "reflection_update! and swap_update! with one spin-asymmetric HST" setup=[HSTSetup] begin
+@testitem "reflection_update! and swap_update! with one spin-asymmetric HST" tags=[:unit] setup=[HSTSetup] begin
 
     rng = Xoshiro(1)
     model_geometry, bond_x, bond_y = square_lattice()
@@ -331,7 +340,7 @@ end
     @test isfinite(logdetGup) && isfinite(logdetGdn)
 end
 
-@testitem "reflection_update! and swap_update! throw when not implemented" setup=[HSTSetup] begin
+@testitem "reflection_update! and swap_update! throw when not implemented" tags=[:errors] setup=[HSTSetup] begin
 
     # ExtHubSpinHirschHST does not implement reflection or swap updates.
     rng = Xoshiro(1)

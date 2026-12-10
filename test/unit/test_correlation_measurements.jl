@@ -6,8 +6,7 @@
     # single-particle Hamiltonians h_up and h_dn on N sites. Spin-up site s corresponds to fermion
     # mode s and spin-down site s to fermion mode N + s, using the Jordan-Wigner annihilation
     # operators from the TwoOrbitalChain snippet. Returns the annihilation operators for each spin
-    # species, a function that evaluates the thermal expectation value of an operator,
-    # and the many-body Hamiltonian.
+    # species, the thermal density matrix ρ = exp(-β⋅H)/Tr[exp(-β⋅H)], and the many-body Hamiltonian H.
     function spinful_exact_diagonalization(h_up, h_dn, β)
         N = size(h_up, 1)
         c = annihilation_operators(2N)
@@ -22,23 +21,29 @@
         end
         ρ = exp(-β * Hermitian(H))
         ρ /= tr(ρ)
-        expectation(A) = tr(ρ * A)
-        return c_up, c_dn, expectation, H
+        return c_up, c_dn, ρ, H
     end
 
     # index of the site for orbital `orbital` in unit cell `cell` of a periodic chain of L unit cells
     # with norbital orbitals per unit cell
     site_index(cell, orbital, norbital, L) = (mod1(cell, L) - 1) * norbital + orbital
 
+    # Tr[X⋅Y] = ∑ᵢⱼ X[i,j]⋅Y[j,i], which avoids calculating the matrix product X⋅Y
+    trace_of_product(X, Y) = sum(transpose(X) .* Y)
+
     # The translation-averaged time-displaced correlation C[r+1] = (1/L)⋅∑ᵢ ⟨O_a(i+r,τ)⋅O_b(i,0)⟩,
-    # where O_a(i+r,τ) = exp(τ⋅H)⋅O_a(i+r)⋅exp(-τ⋅H), for a periodic chain of L unit cells.
-    function exact_time_displaced_correlation(expectation, H, τ, O_a, O_b, L)
-        U = exp(τ * Hermitian(H))
-        U⁻¹ = exp(-τ * Hermitian(H))
+    # where O_a(i+r,τ) = U⋅O_a(i+r)⋅U⁻¹, with U = exp(τ⋅H) and U⁻¹ = exp(-τ⋅H), for a periodic
+    # chain of L unit cells. Here O_a(cell) and O_b(cell) return the operators in a given unit cell,
+    # and ρU = ρ⋅U. U⁻¹ and ρU are passed in so that they are only calculated once for each τ.
+    function exact_time_displaced_correlation(ρU, U⁻¹, O_a, O_b, L)
+        # ⟨O_a(i+r,τ)⋅O_b(i,0)⟩ = Tr[(ρ⋅U⋅O_a(i+r))⋅(U⁻¹⋅O_b(i))], where the two factors
+        # are calculated once for each unit cell
+        ρUO_a = [ρU * O_a(cell) for cell in 1:L]
+        U⁻¹O_b = [U⁻¹ * O_b(cell) for cell in 1:L]
         C = zeros(ComplexF64, L)
         for r in 0:L-1
             for i in 1:L
-                C[r+1] += expectation(U * O_a(i + r) * U⁻¹ * O_b(i))
+                C[r+1] += trace_of_product(ρUO_a[mod1(i + r, L)], U⁻¹O_b[i])
             end
         end
         return C / L
@@ -46,18 +51,21 @@
 
     # The translation-averaged correlation C[r+1] = (1/L)⋅∑ᵢ ⟨O_a(i+r)⋅O_b(i)⟩, where O_a(cell) and O_b(cell)
     # return the operators in a given unit cell, for a periodic chain of L unit cells.
-    function exact_correlation(expectation, O_a, O_b, L)
+    function exact_correlation(ρ, O_a, O_b, L)
+        # ⟨O_a(i+r)⋅O_b(i)⟩ = Tr[(ρ⋅O_a(i+r))⋅O_b(i)], where the two factors are calculated once for each unit cell
+        ρO_a = [ρ * O_a(cell) for cell in 1:L]
+        O_b_cells = [O_b(cell) for cell in 1:L]
         C = zeros(ComplexF64, L)
         for r in 0:L-1
             for i in 1:L
-                C[r+1] += expectation(O_a(i + r) * O_b(i))
+                C[r+1] += trace_of_product(ρO_a[mod1(i + r, L)], O_b_cells[i])
             end
         end
         return C / L
     end
 end
 
-@testitem "Equal-time correlations agree with exact diagonalization" setup=[TwoOrbitalChain, SpinfulExactDiagonalization] begin
+@testitem "Equal-time correlations agree with exact diagonalization" tags=[:unit] setup=[TwoOrbitalChain, SpinfulExactDiagonalization] begin
 
     # spin-up and spin-down electrons on a chain with two unit cells and two orbitals per unit cell,
     # with complex hoppings and different chemical potentials for each spin species
@@ -70,7 +78,7 @@ end
     h_dn = single_particle_hamiltonian(tbp_dn)
     Gup = greens_function(h_up, β)
     Gdn = greens_function(h_dn, β)
-    c_up, c_dn, expectation = spinful_exact_diagonalization(h_up, h_dn, β)
+    c_up, c_dn, ρ = spinful_exact_diagonalization(h_up, h_dn, β)
     site(cell, orbital) = site_index(cell, orbital, norbital, L)
 
     # orbital operators in a unit cell
@@ -147,7 +155,7 @@ end
 
     # For an ID pair (ν, η), the correlation is (1/N)⋅∑ᵢ ⟨O_η(i+r)⋅O_ν(i)⟩
     bonds = model_geometry.bonds
-    exact(O_η, O_ν) = exact_correlation(expectation, O_η, O_ν, L)
+    exact(O_η, O_ν) = exact_correlation(ρ, O_η, O_ν, L)
     for (ν, η) in orbital_pairs
         G_up = exact(cell -> c_up[site(cell, η)], cell -> c_up[site(cell, ν)]')
         G_dn = exact(cell -> c_dn[site(cell, η)], cell -> c_dn[site(cell, ν)]')
@@ -195,7 +203,7 @@ end
     end
 end
 
-@testitem "Equal-time composite correlations" setup=[TwoOrbitalChain, SpinfulExactDiagonalization] begin
+@testitem "Equal-time composite correlations" tags=[:unit] setup=[TwoOrbitalChain, SpinfulExactDiagonalization] begin
 
     L = 4
     norbital = 2
@@ -272,7 +280,7 @@ end
     @test from_ids.structure_factors ≈ expected_structure
 end
 
-@testitem "Equal-time composite correlation agrees with exact diagonalization" setup=[TwoOrbitalChain, SpinfulExactDiagonalization] begin
+@testitem "Equal-time composite correlation agrees with exact diagonalization" tags=[:unit] setup=[TwoOrbitalChain, SpinfulExactDiagonalization] begin
 
     L = 2
     norbital = 2
@@ -283,7 +291,7 @@ end
     h_dn = single_particle_hamiltonian(tbp_dn)
     Gup = greens_function(h_up, β)
     Gdn = greens_function(h_dn, β)
-    c_up, c_dn, expectation = spinful_exact_diagonalization(h_up, h_dn, β)
+    c_up, c_dn, ρ = spinful_exact_diagonalization(h_up, h_dn, β)
     site(cell, orbital) = site_index(cell, orbital, norbital, L)
     fpi_up = FermionPathIntegral(tight_binding_parameters = tbp_up, β = β, Δτ = Δτ)
     fpi_dn = FermionPathIntegral(tight_binding_parameters = tbp_dn, β = β, Δτ = Δτ)
@@ -306,11 +314,11 @@ end
     # (1/N)⋅∑ᵢ ⟨Φ⁺(i+r)⋅Φ(i)⟩ calculated by exact diagonalization
     Sz(orbital, cell) = (c_up[site(cell, orbital)]' * c_up[site(cell, orbital)] - c_dn[site(cell, orbital)]' * c_dn[site(cell, orbital)]) / 2
     Φ(cell) = c1 * Sz(1, cell) + c2 * Sz(2, cell)
-    expected = exact_correlation(expectation, cell -> Φ(cell)', Φ, L)
+    expected = exact_correlation(ρ, cell -> Φ(cell)', Φ, L)
     @test equaltime_composite_correlations["phi"].correlations ≈ expected
 end
 
-@testitem "Time-displaced correlations agree with exact diagonalization" setup=[TwoOrbitalChain, SpinfulExactDiagonalization] begin
+@testitem "Time-displaced correlations agree with exact diagonalization" tags=[:unit] setup=[TwoOrbitalChain, SpinfulExactDiagonalization] begin
 
     # spin-up and spin-down electrons on a chain with two unit cells and two orbitals per unit cell,
     # with complex hoppings that differ between the two spin species, due to disorder
@@ -323,7 +331,7 @@ end
     Lτ = 20
     h_up = single_particle_hamiltonian(tbp_up)
     h_dn = single_particle_hamiltonian(tbp_dn)
-    c_up, c_dn, expectation, H = spinful_exact_diagonalization(h_up, h_dn, β)
+    c_up, c_dn, ρ, H = spinful_exact_diagonalization(h_up, h_dn, β)
     site(cell, orbital) = site_index(cell, orbital, norbital, L)
 
     # exact Green's functions of non-interacting electrons:
@@ -439,7 +447,9 @@ end
     function check_correlations(l)
         τ = l * Δτ
         scale = l == l_scaled ? 1.3 : 1.0
-        exact(O_η, O_ν) = exact_time_displaced_correlation(expectation, H, τ, O_η, O_ν, L)
+        ρU = ρ * exp(τ * Hermitian(H))
+        U⁻¹ = exp(-τ * Hermitian(H))
+        exact(O_η, O_ν) = exact_time_displaced_correlation(ρU, U⁻¹, O_η, O_ν, L)
         for (ν, η) in orbital_pairs
             G_up = exact(cell -> c_up[site(cell, η)], cell -> c_up[site(cell, ν)]')
             G_dn = exact(cell -> c_dn[site(cell, η)], cell -> c_dn[site(cell, ν)]')
@@ -447,8 +457,8 @@ end
             @test measured("greens_dn", (ν, η), l) ≈ G_dn
             @test measured("greens", (ν, η), l) ≈ (G_up + G_dn) / 2
             # G(τ,τ) is the equal-time Green's function
-            Gττ_up = exact_correlation(expectation, cell -> c_up[site(cell, η)], cell -> c_up[site(cell, ν)]', L)
-            Gττ_dn = exact_correlation(expectation, cell -> c_dn[site(cell, η)], cell -> c_dn[site(cell, ν)]', L)
+            Gττ_up = exact_correlation(ρ, cell -> c_up[site(cell, η)], cell -> c_up[site(cell, ν)]', L)
+            Gττ_dn = exact_correlation(ρ, cell -> c_dn[site(cell, η)], cell -> c_dn[site(cell, ν)]', L)
             @test measured("greens_tautau_up", (ν, η), l) ≈ Gττ_up
             @test measured("greens_tautau_dn", (ν, η), l) ≈ Gττ_dn
             @test measured("greens_tautau", (ν, η), l) ≈ (Gττ_up + Gττ_dn) / 2
@@ -562,7 +572,7 @@ end
     end
 end
 
-@testitem "Equal-time composite correlations for every correlation type" setup=[TwoOrbitalChain, CompositeCorrelationSetup] begin
+@testitem "Equal-time composite correlations for every correlation type" tags=[:unit] setup=[TwoOrbitalChain, CompositeCorrelationSetup] begin
 
     L = 4
     model_geometry, tbm_up, tbp_up = two_orbital_chain(L = L, μ = 0.3, rng = Xoshiro(1))
@@ -603,7 +613,7 @@ end
     end
 end
 
-@testitem "Time-displaced composite correlations for every correlation type" setup=[TwoOrbitalChain, CompositeCorrelationSetup] begin
+@testitem "Time-displaced composite correlations for every correlation type" tags=[:unit] setup=[TwoOrbitalChain, CompositeCorrelationSetup] begin
 
     L = 4
     model_geometry, tbm_up, tbp_up = two_orbital_chain(L = L, μ = 0.3, rng = Xoshiro(1))
@@ -658,7 +668,7 @@ end
     end
 end
 
-@testitem "Phonon Green's functions agree with direct sums" setup=[CompositeCorrelationSetup] begin
+@testitem "Phonon Green's functions agree with direct sums" tags=[:unit] setup=[CompositeCorrelationSetup] begin
 
     import SmoQyDQMC.LatticeUtilities as lu
     using Random

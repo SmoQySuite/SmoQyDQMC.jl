@@ -17,7 +17,7 @@
     end
 end
 
-@testitem "TightBindingModel input validation" setup=[SquareLatticeGeometry] begin
+@testitem "TightBindingModel input validation" tags=[:errors] setup=[SquareLatticeGeometry] begin
 
     model_geometry, bond_px, bond_py = square_geometry(4)
 
@@ -38,8 +38,13 @@ end
         model_geometry = model_geometry, μ = 0.0, ϵ_mean = [0.0],
         t_bonds = [bond_px, bond_py], t_mean = [1.0, 1.0], η = [0.1]
     )
+end
 
-    # a consistent definition succeeds
+@testitem "TightBindingModel default values" tags=[:unit] setup=[SquareLatticeGeometry] begin
+
+    model_geometry, bond_px, bond_py = square_geometry(4)
+
+    # a consistent definition succeeds, with no disorder and no twist angle by default
     tbm = TightBindingModel(
         model_geometry = model_geometry, μ = 0.0, ϵ_mean = [0.0],
         t_bonds = [bond_px, bond_py], t_mean = [1.0, 1.0]
@@ -49,7 +54,7 @@ end
     @test tbm.η == [0.0, 0.0]
 end
 
-@testitem "TightBindingModel twist angle and show" setup=[SquareLatticeGeometry] begin
+@testitem "TightBindingModel twist angle and show" tags=[:unit] setup=[SquareLatticeGeometry] begin
 
     L = 4
     model_geometry, bond_px, bond_py = square_geometry(L)
@@ -82,7 +87,7 @@ end
     @test occursin("relative_twist_angle = [0.25, 0.0]", s)
 end
 
-@testitem "TightBindingParameters construction" setup=[SquareLatticeGeometry] begin
+@testitem "TightBindingParameters construction" tags=[:unit] setup=[SquareLatticeGeometry] begin
 
     L = 4
     N = L^2

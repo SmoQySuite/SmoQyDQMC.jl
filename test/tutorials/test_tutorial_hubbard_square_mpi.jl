@@ -1,4 +1,4 @@
-@testitem "Square Hubbard with MPI Tutorial" begin
+@testitem "Square Hubbard with MPI Tutorial" tags=[:tutorials] begin
 
     include("../../tutorials/hubbard_square_mpi.jl")
 

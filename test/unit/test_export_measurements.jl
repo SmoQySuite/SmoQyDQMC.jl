@@ -67,7 +67,7 @@
     end
 end
 
-@testitem "Exporting binned correlation data" setup=[ExportMeasurementsSetup] begin
+@testitem "Exporting binned correlation data" tags=[:unit] setup=[ExportMeasurementsSetup] begin
 
     datafolder, data = write_bin_files()
 
@@ -119,7 +119,7 @@ end
     @test key_rows == [["1", "0"], ["2", "1"], ["3", "2"]]
 end
 
-@testitem "Exporting binned global and local measurements" setup=[ExportMeasurementsSetup] begin
+@testitem "Exporting binned global and local measurements" tags=[:unit] setup=[ExportMeasurementsSetup] begin
 
     datafolder, data = write_bin_files()
 
@@ -156,7 +156,7 @@ end
     @test parse.(Float64, row[6:9]) ≈ [real(value), imag(value), real(sign), imag(sign)] atol = 1e-6
 end
 
-@testitem "Checkpointing and renaming a completed simulation" begin
+@testitem "Checkpointing and renaming a completed simulation" tags=[:unit] begin
 
     import SmoQyDQMC.LatticeUtilities as lu
 
@@ -190,18 +190,29 @@ end
     @test checkpoint["n_updates"] == 8
     @test haskey(checkpoint["measurement_container"], :pfft!)
 
+    # the data folder is renamed and the checkpoint files are deleted
+    complete_datafolder = joinpath(filepath, "complete_sim-1")
+    simulation_info_complete = rename_complete_simulation(simulation_info)
+    @test simulation_info_complete.datafolder == complete_datafolder
+    @test !isdir(simulation_info.datafolder)
+    @test isempty(readdir(complete_datafolder))
+end
+
+@testitem "Renaming a completed simulation is refused when the new directory exists" tags=[:errors] begin
+
+    filepath = mktempdir()
+    simulation_info = SimulationInfo(datafolder_prefix = "sim", filepath = filepath, sID = 1)
+    mkpath(simulation_info.datafolder)
+
+    # an empty file standing in for a checkpoint file
+    checkpoint_file = joinpath(simulation_info.datafolder, "checkpoint_pID-0.jld2")
+    touch(checkpoint_file)
+
     # renaming is refused when the directory of the completed simulation already exists,
     # leaving both directories untouched
     complete_datafolder = joinpath(filepath, "complete_sim-1")
     mkpath(complete_datafolder)
     @test_throws ArgumentError rename_complete_simulation(simulation_info)
-    @test isfile(joinpath(simulation_info.datafolder, "checkpoint_pID-0.jld2"))
+    @test isfile(checkpoint_file)
     @test isdir(complete_datafolder)
-
-    # otherwise the data folder is renamed and the checkpoint files are deleted
-    rm(complete_datafolder)
-    simulation_info_complete = rename_complete_simulation(simulation_info)
-    @test simulation_info_complete.datafolder == complete_datafolder
-    @test !isdir(simulation_info.datafolder)
-    @test isempty(readdir(complete_datafolder))
 end

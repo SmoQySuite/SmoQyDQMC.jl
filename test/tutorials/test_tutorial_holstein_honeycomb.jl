@@ -1,4 +1,4 @@
-@testitem "Honeycomb Holstein Tutorial" begin
+@testitem "Honeycomb Holstein Tutorial" tags=[:tutorials] begin
 
     include("../../tutorials/holstein_honeycomb.jl")
     @test isnothing(

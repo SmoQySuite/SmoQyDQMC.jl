@@ -72,7 +72,7 @@
     dense_part(B::dqmcf.AsymMixedPropagator) = B.expmΔτKd
 end
 
-@testitem "Mixed propagators match the explicitly multiplied factors" setup=[MixedPropagatorSetup] begin
+@testitem "Mixed propagators match the explicitly multiplied factors" tags=[:unit] setup=[MixedPropagatorSetup] begin
 
     fpi = chain_path_integral()
     checkerboard_neighbors = collect(fpi.hopping_slices[1])
@@ -99,7 +99,7 @@ end
     @test !(propagator_matrix(B[l]) ≈ Λ * exp(-Δτ * K))
 end
 
-@testitem "The checkerboard keyword selects the propagator type" setup=[MixedPropagatorSetup] begin
+@testitem "The checkerboard keyword selects the propagator type" tags=[:unit] setup=[MixedPropagatorSetup] begin
 
     fpi = chain_path_integral()
 
@@ -115,6 +115,11 @@ end
     # no hopping IDs is the same as checkerboard = false, and all hopping IDs, in any order, is the same as checkerboard = true
     @test initialize_propagators(fpi, symmetric = true, checkerboard = Int[])[1] isa dqmcf.SymExactPropagator
     @test initialize_propagators(fpi, symmetric = false, checkerboard = [2, 1])[1] isa dqmcf.AsymChkbrdPropagator
+end
+
+@testitem "initialize_propagators rejects invalid hopping IDs" tags=[:errors] setup=[MixedPropagatorSetup] begin
+
+    fpi = chain_path_integral()
 
     # hopping IDs that do not exist, or that are repeated, are rejected
     @test_throws ArgumentError initialize_propagators(fpi, symmetric = true, checkerboard = [3])
@@ -122,7 +127,7 @@ end
     @test_throws ArgumentError initialize_propagators(fpi, symmetric = true, checkerboard = [1, 1])
 end
 
-@testitem "The dense part of a mixed propagator is only recalculated when its hoppings change" setup=[MixedPropagatorSetup] begin
+@testitem "The dense part of a mixed propagator is only recalculated when its hoppings change" tags=[:unit] setup=[MixedPropagatorSetup] begin
 
     fpi = chain_path_integral()
     checkerboard_neighbors = collect(fpi.hopping_slices[1])
@@ -153,7 +158,7 @@ end
     end
 end
 
-@testitem "local_updates! with mixed propagators" setup=[HSTSetup] begin
+@testitem "local_updates! with mixed propagators" tags=[:unit] setup=[HSTSetup] begin
 
     # Sweep through imaginary time with local updates, using mixed propagators with the hoppings in the
     # x direction represented by the checkerboard approximation and those in the y direction exponentiated exactly.
@@ -179,7 +184,7 @@ end
     end
 end
 
-@testitem "fermionic_action_derivative! with mixed propagators matches finite differences" begin
+@testitem "fermionic_action_derivative! with mixed propagators matches finite differences" tags=[:unit] begin
 
     import SmoQyDQMC.LatticeUtilities as lu
     import SmoQyDQMC.JDQMCFramework as dqmcf

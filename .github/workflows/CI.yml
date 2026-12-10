@@ -32,7 +32,11 @@ jobs:
           arch: ${{ matrix.arch }}
       - uses: julia-actions/cache@v1
       - uses: julia-actions/julia-buildpkg@v1
+      # only run the unit tests checking that the package behaves correctly when used correctly,
+      # see test/runtests.jl for the other test groups
       - uses: julia-actions/julia-runtest@v1
+        with:
+          test_args: 'unit'
       - uses: julia-actions/julia-processcoverage@v1
       - uses: codecov/codecov-action@v2
         with:

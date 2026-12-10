@@ -1,4 +1,4 @@
-@testitem "Honeycomb Holstein with MPI Tutorial" begin
+@testitem "Honeycomb Holstein with MPI Tutorial" tags=[:tutorials] begin
 
     include("../../tutorials/holstein_honeycomb_mpi.jl")
     MPI.Init()

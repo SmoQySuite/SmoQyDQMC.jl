@@ -1,4 +1,4 @@
-@testitem "Holstein-Hubbard Square Example" begin
+@testitem "Holstein-Hubbard Square Example" tags=[:examples] begin
 
     include("../../examples/hubbard_holstein_square.jl")
     MPI.Init()

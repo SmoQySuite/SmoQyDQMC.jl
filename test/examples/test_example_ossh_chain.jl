@@ -1,4 +1,4 @@
-@testitem "Optical SSH Chain Example" begin
+@testitem "Optical SSH Chain Example" tags=[:examples] begin
 
     include("../../examples/ossh_chain.jl")
     MPI.Init()

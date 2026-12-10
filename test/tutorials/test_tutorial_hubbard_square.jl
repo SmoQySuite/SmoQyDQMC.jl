@@ -1,4 +1,4 @@
-@testitem "Square Hubbard Tutorial" begin
+@testitem "Square Hubbard Tutorial" tags=[:tutorials] begin
 
     include("../../tutorials/hubbard_square.jl")
     @test isnothing(

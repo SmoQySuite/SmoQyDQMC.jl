@@ -1,4 +1,4 @@
-@testitem "Optical SSH-Hubbard Square Example" begin
+@testitem "Optical SSH-Hubbard Square Example" tags=[:examples] begin
 
     include("../../examples/hubbard_ossh_square.jl")
     MPI.Init()

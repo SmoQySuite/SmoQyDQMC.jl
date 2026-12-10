@@ -1,4 +1,4 @@
-@testitem "ExtendedHubbardModel input validation" setup=[HSTSetup] begin
+@testitem "ExtendedHubbardModel input validation" tags=[:errors] setup=[HSTSetup] begin
 
     model_geometry, bond_x, bond_y = square_lattice()
 
@@ -20,6 +20,11 @@
     @test_throws ArgumentError ExtendedHubbardModel(
         model_geometry = model_geometry, ph_sym_form = true, V_bond = [on_site_bond], V_mean = [1.0]
     )
+end
+
+@testitem "ExtendedHubbardModel records the bond IDs" tags=[:unit] setup=[HSTSetup] begin
+
+    model_geometry, bond_x, bond_y = square_lattice()
 
     # a valid model
     ext_hub_model = ExtendedHubbardModel(
@@ -28,7 +33,7 @@
     @test ext_hub_model.V_bond_ids == [get_bond_id(model_geometry, bond_x), get_bond_id(model_geometry, bond_y)]
 end
 
-@testitem "measure_ext_hub_energy matches exact diagonalization" begin
+@testitem "measure_ext_hub_energy matches exact diagonalization" tags=[:unit] begin
 
     import SmoQyDQMC.LatticeUtilities as lu
     using LinearAlgebra
@@ -83,7 +88,7 @@ end
     @test measure_ext_hub_energy(ext_hub, Gup, Gdn, 1) ≈ V * (n1n2 - n1 - n2 + 1)
 end
 
-@testitem "ExtHubSpinHirschHST local updates keep the determinant signs correct" begin
+@testitem "ExtHubSpinHirschHST local updates keep the determinant signs correct" tags=[:unit] begin
 
     import SmoQyDQMC.LatticeUtilities as lu
     import SmoQyDQMC.JDQMCFramework as dqmcf
@@ -141,7 +146,7 @@ end
     @test max_δθ(20, Gup, logdetGup, sgndetGup, Gdn, logdetGdn, sgndetGdn) < 1e-8
 end
 
-@testitem "ExtHubDensityGaussHermiteHST updates keep the state consistent (one spin species)" setup=[HSTSetup, HubbardConsistency, UpdateRounds] begin
+@testitem "ExtHubDensityGaussHermiteHST updates keep the state consistent (one spin species)" tags=[:unit] setup=[HSTSetup, HubbardConsistency, UpdateRounds] begin
 
     rng = Xoshiro(1)
     model_geometry, bond_x, bond_y = square_lattice()
@@ -155,7 +160,7 @@ end
     check_state_one_spin(sim, logdetG, model_geometry, bond_x, bond_y, ext_hub, hst)
 end
 
-@testitem "ExtHubDensityGaussHermiteHST updates keep the state consistent (two spin species)" setup=[HSTSetup, HubbardConsistency, UpdateRounds] begin
+@testitem "ExtHubDensityGaussHermiteHST updates keep the state consistent (two spin species)" tags=[:unit] setup=[HSTSetup, HubbardConsistency, UpdateRounds] begin
 
     rng = Xoshiro(1)
     model_geometry, bond_x, bond_y = square_lattice()
@@ -169,7 +174,7 @@ end
     check_state_two_spin(sim, logdetGup, logdetGdn, model_geometry, bond_x, bond_y, ext_hub, hst)
 end
 
-@testitem "ExtHubSpinHirschHST local updates keep the state consistent" setup=[HSTSetup, HubbardConsistency] begin
+@testitem "ExtHubSpinHirschHST local updates keep the state consistent" tags=[:unit] setup=[HSTSetup, HubbardConsistency] begin
 
     rng = Xoshiro(1)
     model_geometry, bond_x, bond_y = square_lattice()

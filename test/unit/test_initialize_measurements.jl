@@ -14,7 +14,7 @@
     end
 end
 
-@testitem "Correlation measurement arrays" setup=[MeasurementContainerSetup] begin
+@testitem "Correlation measurement arrays" tags=[:unit] setup=[MeasurementContainerSetup] begin
 
     model_geometry, measurement_container = chain_measurement_container()
     (; equaltime_correlations, time_displaced_correlations, integrated_correlations) = measurement_container
@@ -53,7 +53,7 @@ end
     @test !haskey(equaltime_correlations, "spin_z")
 end
 
-@testitem "Invalid correlation measurements are rejected" setup=[MeasurementContainerSetup] begin
+@testitem "Invalid correlation measurements are rejected" tags=[:errors] setup=[MeasurementContainerSetup] begin
 
     model_geometry, measurement_container = chain_measurement_container()
     kwargs = (measurement_container = measurement_container, model_geometry = model_geometry)
@@ -84,7 +84,7 @@ end
     @test !haskey(measurement_container.equaltime_correlations, "pair")
 end
 
-@testitem "Composite correlation measurement initialization" setup=[MeasurementContainerSetup] begin
+@testitem "Composite correlation measurement initialization" tags=[:unit] setup=[MeasurementContainerSetup] begin
 
     model_geometry, measurement_container = chain_measurement_container()
     kwargs = (measurement_container = measurement_container, model_geometry = model_geometry)
@@ -126,7 +126,7 @@ end
     @test !haskey(measurement_container.time_displaced_composite_correlations, "psi")
 end
 
-@testitem "Invalid composite correlation measurements are rejected" setup=[MeasurementContainerSetup] begin
+@testitem "Invalid composite correlation measurements are rejected" tags=[:errors] setup=[MeasurementContainerSetup] begin
 
     model_geometry, measurement_container = chain_measurement_container()
     kwargs = (measurement_container = measurement_container, model_geometry = model_geometry)

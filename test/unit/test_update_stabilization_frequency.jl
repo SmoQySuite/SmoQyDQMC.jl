@@ -40,7 +40,7 @@
     end
 end
 
-@testitem "update_stabilization_frequency! (single spin)" setup=[NonInteractingSquareDQMC] begin
+@testitem "update_stabilization_frequency! (single spin)" tags=[:unit] setup=[NonInteractingSquareDQMC] begin
 
     β, Δτ, n_stab = 2.0, 0.1, 5
     Lτ = round(Int, β/Δτ)
@@ -118,7 +118,7 @@ end
     @test fgc.n_stab == 1
 end
 
-@testitem "update_stabilization_frequency! (spin resolved)" setup=[NonInteractingSquareDQMC] begin
+@testitem "update_stabilization_frequency! (spin resolved)" tags=[:unit] setup=[NonInteractingSquareDQMC] begin
 
     β, Δτ, n_stab = 2.0, 0.1, 5
     Lτ = round(Int, β/Δτ)
@@ -174,9 +174,21 @@ end
     @test !updated
     @test up.fgc.n_stab == Lτ
     @test dn.fgc.n_stab == Lτ
+end
+
+@testitem "update_stabilization_frequency! rejects mismatched stabilization periods" tags=[:errors] setup=[NonInteractingSquareDQMC] begin
+
+    β, Δτ, n_stab = 2.0, 0.1, 5
 
     # mismatched stabilization periods between spin species are rejected
     up = noninteracting_square_dqmc(β = β, Δτ = Δτ, n_stab = n_stab)
     dn = noninteracting_square_dqmc(β = β, Δτ = Δτ, n_stab = n_stab + 1)
-    @test_throws AssertionError call(up, dn; δG = 1e-8, δθ = 1e-8, δG_max = 1e-6)
+    @test_throws AssertionError update_stabilization_frequency!(
+        up.G, up.logdetG, up.sgndetG,
+        dn.G, dn.logdetG, dn.sgndetG;
+        fermion_greens_calculator_up = up.fgc,
+        fermion_greens_calculator_dn = dn.fgc,
+        Bup = up.B, Bdn = dn.B,
+        δG = 1e-8, δθ = 1e-8, δG_max = 1e-6
+    )
 end

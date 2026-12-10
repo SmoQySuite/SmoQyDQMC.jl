@@ -1,4 +1,4 @@
-@testitem "Rebinning averages consecutive bins" begin
+@testitem "Rebinning averages consecutive bins" tags=[:unit] begin
 
     # a vector of 4 bins rebinned into 2 bins
     @test SmoQyDQMC.rebin([1.0, 3.0, 5.0, 9.0], 2) ≈ [2.0, 7.0]
@@ -7,7 +7,7 @@
     @test SmoQyDQMC.rebin([1.0 10.0; 3.0 30.0; 5.0 50.0; 9.0 90.0], 2) ≈ [2.0 20.0; 7.0 70.0]
 end
 
-@testitem "Jackknife statistics of correlation data" begin
+@testitem "Jackknife statistics of correlation data" tags=[:unit] begin
 
     using Random
     using Statistics
@@ -47,7 +47,7 @@ end
     @test stdev[2, 2] ≈ expected_stdev
 end
 
-@testitem "Processing measurements rejects invalid numbers of bins" begin
+@testitem "Processing measurements rejects invalid numbers of bins" tags=[:errors] begin
 
     # HDF5 is loaded through SmoQyDQMC, as it is not a test dependency
     using SmoQyDQMC.HDF5

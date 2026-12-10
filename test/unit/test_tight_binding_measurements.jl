@@ -76,7 +76,7 @@
     greens_function(h, β) = Matrix(inv(I + exp(-β * Hermitian(h))))
 end
 
-@testitem "Tight-binding energies agree with exact diagonalization" setup=[TwoOrbitalChain] begin
+@testitem "Tight-binding energies agree with exact diagonalization" tags=[:unit] setup=[TwoOrbitalChain] begin
 
     model_geometry, tbm, tbp = two_orbital_chain()
     β = 2.0
@@ -130,7 +130,7 @@ end
     @test E_measured ≈ E_exact
 end
 
-@testitem "Hubbard energy agrees with exact diagonalization" setup=[TwoOrbitalChain] begin
+@testitem "Hubbard energy agrees with exact diagonalization" tags=[:unit] setup=[TwoOrbitalChain] begin
 
     model_geometry, tbm, tbp_up = two_orbital_chain(μ = 0.3, rng = Xoshiro(1))
     model_geometry, tbm, tbp_dn = two_orbital_chain(μ = -0.4, rng = Xoshiro(2))
@@ -163,7 +163,7 @@ end
     end
 end
 
-@testitem "Two-spin hopping measurements use the hoppings of each spin species" setup=[TwoOrbitalChain] begin
+@testitem "Two-spin hopping measurements use the hoppings of each spin species" tags=[:unit] setup=[TwoOrbitalChain] begin
 
     # spin-up and spin-down hoppings differ
     model_geometry, tbm_up, tbp_up = two_orbital_chain(t_mean = [1.0 + 0.0im, 0.5 + 0.0im])
@@ -214,7 +214,7 @@ end
     @test local_measurements["hopping_inversion"][2] ≈ 0.5
 end
 
-@testitem "Hopping inversion with zero and complex bare hoppings" setup=[TwoOrbitalChain] begin
+@testitem "Hopping inversion with zero and complex bare hoppings" tags=[:unit] setup=[TwoOrbitalChain] begin
 
     model_geometry, tbm, tbp = two_orbital_chain()
     # β/Δτ = 4 imaginary time slices
@@ -241,7 +241,7 @@ end
     @test measure_hopping_inversion(tbp, fpi, 2) ≈ 0.25
 end
 
-@testitem "model_summary input validation" setup=[TwoOrbitalChain] begin
+@testitem "model_summary input validation" tags=[:errors] setup=[TwoOrbitalChain] begin
 
     model_geometry, tbm_up, tbp_up = two_orbital_chain(μ = 0.3)
     model_geometry, tbm_dn, tbp_dn = two_orbital_chain(μ = -0.3)
@@ -259,7 +259,15 @@ end
         simulation_info = simulation_info, β = 1.0, Δτ = 0.1, model_geometry = model_geometry,
         tight_binding_model_up = tbm_up, tight_binding_model_dn = tbm_dn
     )
+end
+
+@testitem "model_summary writes the model summary" tags=[:unit] setup=[TwoOrbitalChain] begin
+
+    model_geometry, tbm, tbp = two_orbital_chain(μ = 0.3)
+    simulation_info = SimulationInfo(datafolder_prefix = "model_summary_test", filepath = mktempdir())
+    initialize_datafolder(simulation_info)
+
     # a valid call writes the model summary
-    model_summary(simulation_info = simulation_info, β = 1.0, Δτ = 0.1, model_geometry = model_geometry, tight_binding_model = tbm_up)
+    model_summary(simulation_info = simulation_info, β = 1.0, Δτ = 0.1, model_geometry = model_geometry, tight_binding_model = tbm)
     @test isfile(joinpath(simulation_info.datafolder, "model_summary.toml"))
 end

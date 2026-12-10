@@ -1,4 +1,4 @@
-@testitem "Honeycomb Holstein with Checkpoints Tutorial" begin
+@testitem "Honeycomb Holstein with Checkpoints Tutorial" tags=[:tutorials] begin
 
     include("../../tutorials/holstein_honeycomb_checkpoint.jl")
     MPI.Init()

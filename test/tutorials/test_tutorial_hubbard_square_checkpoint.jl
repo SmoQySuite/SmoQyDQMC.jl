@@ -1,4 +1,4 @@
-@testitem "Square Hubbard with Checkpointing Tutorial" begin
+@testitem "Square Hubbard with Checkpointing Tutorial" tags=[:tutorials] begin
 
     include("../../tutorials/hubbard_square_checkpoint.jl")
 
