@@ -104,6 +104,7 @@ makedocs(;
         prettyurls=get(ENV, "CI", "false") == "true",
         canonical="https://smoqysuite.github.io/SmoQyDQMC.jl/stable/",
         edit_link="main",
+        repolink="https://github.com/SmoQySuite/SmoQyDQMC.jl",
         assets=String[],
         size_threshold_warn = 1000*1024, # 200KB -- library.html gets quite large
         size_threshold      = 2000*2024, # 300KB

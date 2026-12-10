@@ -230,6 +230,7 @@ CORRELATION_FUNCTIONS
 initialize_measurement_container
 initialize_measurements!
 initialize_correlation_measurements!
+initialize_correlation_measurement!
 initialize_composite_correlation_measurement!
 ```
 
