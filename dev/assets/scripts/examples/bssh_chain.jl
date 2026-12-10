@@ -133,7 +133,7 @@ function run_simulation(
             Ω_mean = Ω
         )
 
-        # Add bond ssh phonon to electron-phonon model.
+        # Add bond SSH phonon to electron-phonon model.
         phonon_id = add_phonon_mode!(
             electron_phonon_model = electron_phonon_model,
             phonon_mode = phonon
@@ -152,7 +152,7 @@ function run_simulation(
             phonon_mode = fphonon
         )
 
-        # Defines ssh e-ph coupling such that total effective hopping is t_eff = t-α⋅X.
+        # Defines SSH e-ph coupling such that total effective hopping is t_eff = t-α⋅X.
         bssh_coupling = SSHCoupling(
             model_geometry = model_geometry,
             tight_binding_model = tight_binding_model,
@@ -318,7 +318,7 @@ function run_simulation(
     # Initialize FermionGreensCalculator type.
     fermion_greens_calculator = dqmcf.FermionGreensCalculator(B, β, Δτ, n_stab)
 
-    # Initialize alternate fermion greens calculator required for performing EFA-HMC, reflection and swap updates below.
+    # Initialize alternate fermion Green's function calculator required for performing EFA-HMC, reflection and swap updates below.
     fermion_greens_calculator_alt = dqmcf.FermionGreensCalculator(fermion_greens_calculator)
 
     # Allocate equal-time electron Green's function matrix.
