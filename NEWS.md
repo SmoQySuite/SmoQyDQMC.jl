@@ -4,6 +4,14 @@ This file records the notable changes in each release of SmoQyDQMC.jl, starting 
 Release notes for earlier versions are available on the
 [GitHub releases page](https://github.com/SmoQySuite/SmoQyDQMC.jl/releases).
 
+## v2.1.1
+
+This release removes unnecessary memory allocations during simulations by requiring a newer version of JDQMCFramework. Results are unchanged.
+
+### Requirements
+
+- The minimum JDQMCFramework version is now 1.3.1 (previously 1.3). In JDQMCFramework 1.3.0, the element-type check in each propagator multiplication method allocated memory on every call. Since these methods are called on every imaginary-time slice, every sweep allocated memory, which slowed simulations down and increased garbage-collection overhead.
+
 ## v2.1.0
 
 This release adds support for propagators that combine the checkerboard approximation with exact exponentiation, and fixes a large number of bugs, several of which affect measured values. Please read the sections on behaviour changes and on fixes that change measurement results before upgrading existing simulations.
